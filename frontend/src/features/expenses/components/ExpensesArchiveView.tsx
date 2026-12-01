@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useSplitShared } from '../../../core/context/SplitSharedContext';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { Skeleton } from '../../../shared/components/Skeleton';
-import { formatCurrency, formatDateIt } from '../../../shared/utils/formatters';
 import type {
   CategoryMetadata,
   ExpenseCreateRequest,
@@ -43,45 +42,21 @@ export function ExpensesArchiveView({
   onNavigateCreate,
 }: ExpensesArchiveViewProps) {
   const { splitShared, getEffectiveAmount } = useSplitShared();
-  const [editingExpense, setEditingExpense] = useState<ExpenseResponse | null>(null);
+  const [openExpense, setOpenExpense] = useState<ExpenseResponse | null>(null);
   const currentPage = filters.page ?? 0;
-
-  const handleToggleShared = (expense: ExpenseResponse) => {
-    void onReplaceExpense(expense.id, {
-      expenseDate: expense.expenseDate,
-      storeName: expense.storeName,
-      amount: expense.amount,
-      category: expense.category,
-      subcategory: expense.subcategory,
-      description: expense.description,
-      recurring: expense.recurring,
-      shared: !expense.shared,
-    });
-  };
 
   return (
     <>
-      {/* Header */}
       <div className="page-header-block">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <h1 className="page-title">Archivio Spese</h1>
-            {splitShared && (
-              <span className="badge badge-shared" title="Filtro quota 50% attivo sulle spese condivise">
-                👥 Quota 50%
-              </span>
-            )}
-          </div>
+          <h1 className="page-title">Spese</h1>
           <p className="page-description">
-            {totalElements} movimenti contabili registrati
+            {totalElements} {totalElements === 1 ? 'spesa' : 'spese'}
+            {splitShared ? ' · condivise al 50%' : ''}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={onNavigateCreate}>
-          + Nuova Spesa
-        </button>
       </div>
 
-      {/* Barra Filtri Fluida */}
       <ExpenseFiltersBar
         filters={filters}
         categories={categories}
@@ -89,177 +64,79 @@ export function ExpensesArchiveView({
         onReset={onResetFilters}
       />
 
-      {/* Sezione Movimenti */}
-      <section className="surface-card" aria-label="Elenco movimenti">
+      <section className="surface-card" aria-label="Elenco spese">
         {loading && expenses.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <Skeleton height="3.5rem" />
-            <Skeleton height="3.5rem" />
-            <Skeleton height="3.5rem" />
-            <Skeleton height="3.5rem" />
-          </div>
-        ) : expenses.length === 0 ? (
-          <EmptyState
-            icon="🔍"
-            title="Nessuna spesa trovata"
-            description="Nessun movimento corrisponde ai criteri o ai filtri selezionati."
-            action={{
-              label: "Azzera filtri",
-              onClick: onResetFilters,
-            }}
-          />
-        ) : (
           <>
-            {/* Vista Mobile: Cards touch-friendly (nascoste su desktop con media query inline o classe) */}
-            <div className="expense-cards-list mobile-only-block" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {expenses.map((expense) => (
+            <Skeleton height="3rem" />
+            <Skeleton height="3rem" />
+            <Skeleton height="3rem" />
+          </>
+        ) : expenses.length === 0 ? (
+          totalElements === 0 && !filters.storeName && !filters.category && !filters.startDate && !filters.endDate && !filters.shared ? (
+            <EmptyState
+              icon="💳"
+              title="Ancora nessuna spesa"
+              description="Registra la prima spesa per iniziare."
+              action={{ label: '+ Aggiungi spesa', onClick: onNavigateCreate }}
+            />
+          ) : (
+            <EmptyState
+              icon="🔍"
+              title="Nessuna spesa trovata"
+              description="Nessuna spesa corrisponde alla ricerca o ai filtri."
+              action={{ label: 'Azzera filtri', onClick: onResetFilters }}
+            />
+          )
+        ) : (
+          <ul className="plain-list">
+            {expenses.map((expense) => (
+              <li key={expense.id} className="plain-list-item">
                 <ExpenseItemCard
-                  key={expense.id}
                   expense={expense}
                   effectiveAmount={getEffectiveAmount(expense.amount, expense.shared)}
                   splitShared={splitShared}
-                  onEdit={() => setEditingExpense(expense)}
-                  onDelete={() => void onDeleteExpense(expense)}
-                  onToggleShared={() => handleToggleShared(expense)}
+                  onOpen={() => setOpenExpense(expense)}
                 />
-              ))}
-            </div>
-
-            {/* Vista Desktop: Tabella compatta */}
-            <div className="table-scroll-wrapper desktop-only-block">
-              <table className="expense-table">
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Negozio</th>
-                    <th>Categoria</th>
-                    <th>Note / Dettagli</th>
-                    <th className="text-end">Importo</th>
-                    <th className="text-end">Azioni</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expenses.map((expense) => {
-                    const effective = getEffectiveAmount(expense.amount, expense.shared);
-                    return (
-                      <tr key={expense.id}>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          {formatDateIt(expense.expenseDate)}
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{expense.storeName}</strong>
-                          </div>
-                          <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.2rem' }}>
-                            <button
-                              type="button"
-                              className={`badge ${expense.shared ? 'badge-shared' : 'badge-ghost'}`}
-                              title="Clicca per invertire modalità personale/condivisa"
-                              onClick={() => handleToggleShared(expense)}
-                            >
-                              {expense.shared ? '👥 50%' : '👤 100%'}
-                            </button>
-                            {expense.recurring && (
-                              <span className="badge" title="Ricorrente">
-                                🔄
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge">
-                            {expense.categoryDisplayName || expense.category}
-                          </span>
-                        </td>
-                        <td className="text-muted" style={{ fontSize: '0.82rem' }}>
-                          {[expense.subcategory, expense.description]
-                            .filter(Boolean)
-                            .join(' · ') || '—'}
-                        </td>
-                        <td className="amount-cell text-end">
-                          <div>{formatCurrency(effective)}</div>
-                          {splitShared && expense.shared && (
-                            <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 400 }}>
-                              tot. {formatCurrency(expense.amount)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="text-end">
-                          <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => setEditingExpense(expense)}
-                            >
-                              Modifica
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => void onDeleteExpense(expense)}
-                            >
-                              Elimina
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
+              </li>
+            ))}
+          </ul>
         )}
 
-        {/* Paginazione */}
         {totalPages > 1 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingTop: '0.75rem',
-              borderTop: '1px solid var(--border-subtle)',
-              fontSize: '0.85rem',
-              flexWrap: 'wrap',
-              gap: '0.5rem',
-            }}
-          >
-            <span>
-              Pagina <strong>{totalPages === 0 ? 0 : currentPage + 1}</strong> di{' '}
-              <strong>{totalPages}</strong> ({totalElements} totali)
+          <div className="pager">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={currentPage <= 0 || loading}
+              onClick={() => onChangeFilters({ ...filters, page: Math.max(0, currentPage - 1) })}
+            >
+              ‹ Precedenti
+            </button>
+            <span className="text-muted">
+              {currentPage + 1} / {totalPages}
             </span>
-            <div style={{ display: 'flex', gap: '0.4rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={currentPage <= 0 || loading}
-                onClick={() =>
-                  onChangeFilters({ ...filters, page: Math.max(0, currentPage - 1) })
-                }
-              >
-                ← Prec.
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={currentPage + 1 >= totalPages || loading}
-                onClick={() => onChangeFilters({ ...filters, page: currentPage + 1 })}
-              >
-                Succ. →
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={currentPage + 1 >= totalPages || loading}
+              onClick={() => onChangeFilters({ ...filters, page: currentPage + 1 })}
+            >
+              Successive ›
+            </button>
           </div>
         )}
       </section>
 
-      {/* Modal Modifica */}
       <EditExpenseModal
-        expense={editingExpense}
+        expense={openExpense}
         categories={categories}
         submitting={submitting}
-        onClose={() => setEditingExpense(null)}
+        onClose={() => setOpenExpense(null)}
         onSave={onReplaceExpense}
+        onDelete={async (expense) => {
+          await onDeleteExpense(expense);
+          setOpenExpense(null);
+        }}
       />
     </>
   );

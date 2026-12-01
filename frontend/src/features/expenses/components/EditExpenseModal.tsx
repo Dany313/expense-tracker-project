@@ -14,6 +14,7 @@ interface EditExpenseModalProps {
   submitting: boolean;
   onClose: () => void;
   onSave: (id: string, payload: ExpenseCreateRequest) => Promise<boolean>;
+  onDelete: (expense: ExpenseResponse) => Promise<void>;
 }
 
 export function EditExpenseModal({
@@ -22,6 +23,7 @@ export function EditExpenseModal({
   submitting,
   onClose,
   onSave,
+  onDelete,
 }: EditExpenseModalProps) {
   const dialogRef = useDialogModal(Boolean(expense), onClose);
   const formRef = useFormValidity<HTMLFormElement>(expense);
@@ -34,6 +36,7 @@ export function EditExpenseModal({
   const [description, setDescription] = useState<string>('');
   const [recurring, setRecurring] = useState<boolean>(false);
   const [shared, setShared] = useState<boolean>(false);
+  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
   useEffect(() => {
     if (!expense) return;
@@ -45,6 +48,7 @@ export function EditExpenseModal({
     setDescription(expense.description ?? '');
     setRecurring(expense.recurring);
     setShared(expense.shared);
+    setConfirmDelete(false);
   }, [expense]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -76,7 +80,7 @@ export function EditExpenseModal({
         <form ref={formRef} className="form-stack" onSubmit={handleSubmit}>
           <div className="surface-card-header">
             <h2 id="edit-expense-modal-title" className="surface-card-title">
-              Modifica Spesa
+              Modifica spesa
             </h2>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
               Chiudi
@@ -184,7 +188,7 @@ export function EditExpenseModal({
                 checked={recurring}
                 onChange={(e) => setRecurring(e.target.checked)}
               />
-              <span>Spesa periodica / ricorrente</span>
+              <span>Ricorrente</span>
             </label>
 
             <label className="checkbox-card" htmlFor="edit-shared">
@@ -194,23 +198,24 @@ export function EditExpenseModal({
                 checked={shared}
                 onChange={(e) => setShared(e.target.checked)}
               />
-              <span>👥 Spesa condivisa (50%)</span>
+              <span>Condivisa (conta al 50%)</span>
             </label>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.75rem',
-              justifyContent: 'flex-end',
-              marginTop: '0.5rem',
-            }}
-          >
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-danger form-actions-start"
+              disabled={submitting}
+              onClick={() => (confirmDelete ? void onDelete(expense) : setConfirmDelete(true))}
+            >
+              {confirmDelete ? 'Conferma eliminazione' : 'Elimina'}
+            </button>
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               Annulla
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Salvataggio...' : 'Salva Modifiche'}
+              {submitting ? 'Salvataggio...' : 'Salva'}
             </button>
           </div>
         </form>

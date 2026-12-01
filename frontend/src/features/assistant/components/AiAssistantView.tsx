@@ -101,9 +101,9 @@ export function AiAssistantView({ onRefreshExpenses }: AiAssistantViewProps) {
       {/* Header */}
       <div className="page-header-block">
         <div>
-          <h1 className="page-title">Assistente AI & Scansione Scontrini</h1>
+          <h1 className="page-title">Assistente</h1>
           <p className="page-description">
-            Registra spese in linguaggio naturale con Gemini oppure carica la foto di uno scontrino
+            Scrivi la spesa a parole oppure fotografa lo scontrino
           </p>
         </div>
       </div>
@@ -123,7 +123,7 @@ export function AiAssistantView({ onRefreshExpenses }: AiAssistantViewProps) {
         {/* Comandi in Linguaggio Naturale */}
         <section className="surface-card" aria-labelledby="ai-chat-heading">
           <h2 id="ai-chat-heading" className="surface-card-title">
-            Comandi Vocali / Testuali
+            Scrivi una spesa
           </h2>
           <p className="page-description">
             Scrivi liberamente come faresti con un messaggio (es.{' '}
@@ -174,13 +174,13 @@ export function AiAssistantView({ onRefreshExpenses }: AiAssistantViewProps) {
           )}
         </section>
 
-        {/* Scansione Foto Scontrino */}
+        {/* Fotografa uno scontrino */}
         <section className="surface-card" aria-labelledby="ocr-upload-heading">
           <h2 id="ocr-upload-heading" className="surface-card-title">
             Scansione Foto Scontrino
           </h2>
           <p className="page-description">
-            Carica o scatta una foto: i dati verranno estratti automaticamente e salvati su PostgreSQL.
+            Importo, negozio e data vengono letti e salvati in automatico.
           </p>
 
           <form className="form-stack" onSubmit={handleReceiptUpload}>

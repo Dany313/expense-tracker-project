@@ -1,220 +1,154 @@
+import { useEffect, useRef, useState } from 'react';
 import { useSplitShared } from '../../../core/context/SplitSharedContext';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { Skeleton } from '../../../shared/components/Skeleton';
-import { resolveCategoryLabel } from '../../../shared/utils/constants';
-import { formatCurrency, formatDateIt } from '../../../shared/utils/formatters';
-import type {
-  CategoryMetadata,
-  ExpenseResponse,
-  ExpenseSummaryResponse,
-} from '../../expenses/types/expense.types';
-import { CategoryBreakdown } from './CategoryBreakdown';
+import { formatCurrency, formatDateIt, formatYearMonthIt } from '../../../shared/utils/formatters';
+import { BudgetMeter } from '../../budgets/components/BudgetMeter';
+import { currentYearMonth, useBudgets } from '../../budgets/hooks/useBudgets';
+import { expensesApi } from '../../expenses/api/expensesApi';
+import type { ExpenseResponse, ExpenseSummaryResponse } from '../../expenses/types/expense.types';
 
 interface DashboardViewProps {
   summary: ExpenseSummaryResponse | null;
-  recentExpenses: ExpenseResponse[];
-  categories: CategoryMetadata[];
   loading: boolean;
   onNavigateCreate: () => void;
   onNavigateArchive: () => void;
-  onNavigateMonthly: () => void;
+  onNavigateBudgets: () => void;
 }
+
+const RECENT_COUNT = 5;
 
 export function DashboardView({
   summary,
-  recentExpenses,
-  categories,
   loading,
   onNavigateCreate,
   onNavigateArchive,
+  onNavigateBudgets,
 }: DashboardViewProps) {
-  const { splitShared, getEffectiveAmount } = useSplitShared();
+  const { getEffectiveAmount } = useSplitShared();
+  const month = currentYearMonth();
+  const { overview, reload: reloadBudgets } = useBudgets(month);
+  const [recent, setRecent] = useState<ExpenseResponse[] | null>(null);
+  const firstSummary = useRef(true);
 
-  const topCategoryCode =
-    summary && Object.keys(summary.amountByCategory).length > 0
-      ? Object.entries(summary.amountByCategory).sort((a, b) => b[1] - a[1])[0][0]
-      : null;
+  // Le ultime spese non dipendono dai filtri dell'archivio; si ricaricano a ogni nuovo riepilogo
+  // (cioè dopo ogni inserimento, modifica o eliminazione).
+  useEffect(() => {
+    let cancelled = false;
+    expensesApi
+      .searchExpenses({ page: 0, size: RECENT_COUNT })
+      .then((page) => !cancelled && setRecent(page.content ?? []))
+      .catch(() => !cancelled && setRecent([]));
+    // useBudgets carica già al mount: ricarica solo quando i dati cambiano dopo.
+    if (summary && !firstSummary.current) void reloadBudgets();
+    if (summary) firstSummary.current = false;
+    return () => {
+      cancelled = true;
+    };
+  }, [summary, reloadBudgets]);
+
+  const budgets = overview?.budgets ?? [];
+  const totalPercent =
+    overview && overview.totalBudget > 0
+      ? Math.round((overview.totalSpent / overview.totalBudget) * 100)
+      : 0;
 
   return (
     <>
-      {/* Header */}
-      <div className="page-header-block">
-        <div>
-          <h1 className="page-title">Panoramica Finanziaria</h1>
-          <p className="page-description">
-            {splitShared
-              ? 'Statistiche calcolate con quota al 50% sulle spese condivise'
-              : 'Statistiche in tempo reale calcolate sull’intero storico spese'}
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-secondary" onClick={onNavigateArchive}>
-            Archivio
-          </button>
-          <button type="button" className="btn btn-primary" onClick={onNavigateCreate}>
-            + Nuova Spesa
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <section className="kpi-grid" aria-label="Indicatori chiave di spesa">
-        <article className="kpi-card">
-          <span className="kpi-label">Totale Speso</span>
-          {loading && !summary ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">{formatCurrency(summary?.totalAmount)}</p>
-          )}
-          <span className="kpi-caption">Cumulativo registrato</span>
-        </article>
-
-        <article className="kpi-card">
-          <span className="kpi-label">Media Mensile</span>
-          {loading && !summary ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">{formatCurrency(summary?.averageMonthlyAmount)}</p>
-          )}
-          <span className="kpi-caption">Spesa media per mese attivo</span>
-        </article>
-
-        <article className="kpi-card">
-          <span className="kpi-label">Mese Corrente</span>
-          {loading && !summary ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">
-              {formatCurrency(summary?.currentMonthTotalAmount)}
-            </p>
-          )}
-          <span className="kpi-caption">Uscite del mese in corso</span>
-        </article>
-
-        <article className="kpi-card">
-          <span className="kpi-label">Top Categoria</span>
-          {loading && !summary ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value" style={{ fontSize: '1.15rem' }}>
-              {topCategoryCode ? resolveCategoryLabel(topCategoryCode, categories) : '—'}
-            </p>
-          )}
-          <span className="kpi-caption">Maggiore incidenza di spesa</span>
-        </article>
+      <section className="hero-stat" aria-label="Spesa del mese">
+        <span className="hero-stat-label">{formatYearMonthIt(month)}</span>
+        {loading && !summary ? (
+          <Skeleton height="2.75rem" width="12rem" />
+        ) : (
+          <p className="hero-stat-value">{formatCurrency(summary?.currentMonthTotalAmount)}</p>
+        )}
+        <span className="hero-stat-caption">
+          spesi questo mese · media mensile {formatCurrency(summary?.averageMonthlyAmount)}
+        </span>
       </section>
 
-      {/* Main Split Grid */}
-      <div className="dashboard-split-grid">
-        {/* Ultimi Movimenti */}
-        <section className="surface-card" aria-labelledby="recent-expenses-heading">
-          <div className="surface-card-header">
-            <h2 id="recent-expenses-heading" className="surface-card-title">
-              Ultimi Movimenti
-            </h2>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onNavigateArchive}
-            >
-              Vedi tutti ({summary?.totalCount ?? recentExpenses.length}) →
-            </button>
+      <section className="surface-card" aria-labelledby="home-budget-title">
+        <div className="surface-card-header">
+          <h2 id="home-budget-title" className="surface-card-title">
+            Budget del mese
+          </h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onNavigateBudgets}>
+            {budgets.length > 0 ? 'Gestisci →' : 'Imposta →'}
+          </button>
+        </div>
+
+        {!overview ? (
+          <Skeleton height="3rem" />
+        ) : budgets.length === 0 ? (
+          <p className="page-description">
+            Nessun budget impostato. Fissa un tetto mensile per le categorie che vuoi tenere sotto controllo.
+          </p>
+        ) : (
+          <div className="stack-md">
+            {budgets.length > 1 && (
+              <BudgetMeter
+                label="Totale"
+                spent={overview.totalSpent}
+                limit={overview.totalBudget}
+                percent={totalPercent}
+                status={totalPercent >= 100 ? 'OVER' : totalPercent >= 80 ? 'WARNING' : 'OK'}
+              />
+            )}
+            {budgets.slice(0, 3).map((b) => (
+              <BudgetMeter
+                key={b.categoryCode}
+                label={b.categoryDisplayName}
+                spent={b.spentAmount}
+                limit={b.monthlyAmount}
+                percent={b.percentUsed}
+                status={b.status}
+              />
+            ))}
           </div>
+        )}
+      </section>
 
-          {loading && recentExpenses.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <Skeleton height="3rem" />
-              <Skeleton height="3rem" />
-              <Skeleton height="3rem" />
-            </div>
-          ) : recentExpenses.length === 0 ? (
-            <EmptyState
-              icon="💳"
-              title="Nessun movimento presente"
-              description="Inizia registrando la tua prima spesa manuale o caricando la foto di uno scontrino."
-              action={{
-                label: "+ Aggiungi Spesa",
-                onClick: onNavigateCreate,
-              }}
-            />
-          ) : (
-            <div className="table-scroll-wrapper">
-              <table className="expense-table">
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Negozio</th>
-                    <th>Categoria</th>
-                    <th className="text-end">Importo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentExpenses.slice(0, 6).map((item) => (
-                    <tr key={item.id}>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        {formatDateIt(item.expenseDate)}
-                      </td>
-                      <td>
-                        <strong>{item.storeName}</strong>
-                        {item.shared && (
-                          <span
-                            className="badge badge-shared"
-                            style={{ marginLeft: '0.4rem' }}
-                            title="Spesa condivisa al 50%"
-                          >
-                            50%
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <span className="badge">
-                          {item.categoryDisplayName || item.category}
-                        </span>
-                      </td>
-                      <td className="amount-cell text-end">
-                        <div>
-                          {formatCurrency(getEffectiveAmount(item.amount, item.shared))}
-                        </div>
-                        {splitShared && item.shared && (
-                          <div
-                            className="text-muted"
-                            style={{ fontSize: '0.72rem', fontWeight: 400 }}
-                          >
-                            tot. {formatCurrency(item.amount)}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+      <section className="surface-card" aria-labelledby="home-recent-title">
+        <div className="surface-card-header">
+          <h2 id="home-recent-title" className="surface-card-title">
+            Ultime spese
+          </h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onNavigateArchive}>
+            Vedi tutte →
+          </button>
+        </div>
 
-        {/* Distribuzione per Categoria */}
-        <section className="surface-card" aria-labelledby="category-breakdown-heading">
-          <div className="surface-card-header">
-            <h2 id="category-breakdown-heading" className="surface-card-title">
-              Distribuzione Spese
-            </h2>
-          </div>
-
-          {loading && !summary ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <Skeleton height="1.5rem" />
-              <Skeleton height="1.5rem" />
-              <Skeleton height="1.5rem" />
-            </div>
-          ) : (
-            <CategoryBreakdown
-              amountByCategory={summary?.amountByCategory ?? {}}
-              totalAmount={summary?.totalAmount ?? 0}
-              categories={categories}
-            />
-          )}
-        </section>
-      </div>
+        {recent === null ? (
+          <>
+            <Skeleton height="2.75rem" />
+            <Skeleton height="2.75rem" />
+          </>
+        ) : recent.length === 0 ? (
+          <EmptyState
+            icon="💳"
+            title="Ancora nessuna spesa"
+            description="Registra la prima spesa a mano o fotografa uno scontrino dall'Assistente."
+            action={{ label: '+ Aggiungi spesa', onClick: onNavigateCreate }}
+          />
+        ) : (
+          <ul className="plain-list">
+            {recent.map((item) => (
+              <li key={item.id} className="plain-list-item expense-line">
+                <div className="expense-line-main">
+                  <span className="expense-line-title">{item.storeName}</span>
+                  <span className="expense-line-meta">
+                    {item.categoryDisplayName || item.category} · {formatDateIt(item.expenseDate)}
+                    {item.shared ? ' · condivisa' : ''}
+                  </span>
+                </div>
+                <span className="expense-line-amount">
+                  {formatCurrency(getEffectiveAmount(item.amount, item.shared))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

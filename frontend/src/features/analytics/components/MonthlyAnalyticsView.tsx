@@ -1,15 +1,19 @@
+import { useState } from 'react';
 import { useSplitShared } from '../../../core/context/SplitSharedContext';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import { Skeleton } from '../../../shared/components/Skeleton';
 import { StatusBanner } from '../../../shared/components/StatusBanner';
 import { resolveCategoryLabel } from '../../../shared/utils/constants';
 import { formatCurrency } from '../../../shared/utils/formatters';
+import { CategoryBreakdown } from '../../dashboard/components/CategoryBreakdown';
 import type { CategoryMetadata } from '../../expenses/types/expense.types';
 import { useMonthlyAnalytics } from '../hooks/useMonthlyAnalytics';
 
 interface MonthlyAnalyticsViewProps {
   categories: CategoryMetadata[];
 }
+
+type ViewMode = 'months' | 'categories';
 
 export function MonthlyAnalyticsView({ categories }: MonthlyAnalyticsViewProps) {
   const { splitShared } = useSplitShared();
@@ -21,241 +25,168 @@ export function MonthlyAnalyticsView({ categories }: MonthlyAnalyticsViewProps) 
     setSelectedYear,
     availableYears,
     monthlyRows,
+    categoryTotals,
     totalPeriodAmount,
     averageMonthlyAmount,
     peakMonth,
     loading,
     error,
   } = useMonthlyAnalytics(true);
+  const [mode, setMode] = useState<ViewMode>('months');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const hasActiveFilters = selectedCategories.length > 0 || Boolean(selectedYear);
-
-  const selectedCategoriesCaption =
-    selectedCategories.length === 0
-      ? 'Tutte le categorie'
-      : selectedCategories
-          .map((code) => resolveCategoryLabel(code, categories))
-          .join(', ');
+  const activeFilters = selectedCategories.length + (selectedYear ? 1 : 0);
+  const isLoading = loading && monthlyRows.length === 0;
 
   return (
     <>
-      {/* Header */}
       <div className="page-header-block">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <h1 className="page-title">Spese Mensili</h1>
-            {splitShared && (
-              <span className="badge badge-shared" title="Filtro globale quota 50% attivo">
-                👥 Quota 50%
-              </span>
-            )}
-          </div>
+          <h1 className="page-title">Andamento</h1>
           <p className="page-description">
-            Andamento aggregato mese per mese con filtro multi-categoria
+            {selectedYear || 'Tutti gli anni'} ·{' '}
+            {selectedCategories.length === 0
+              ? 'tutte le categorie'
+              : selectedCategories.map((c) => resolveCategoryLabel(c, categories)).join(', ')}
+            {splitShared ? ' · condivise al 50%' : ''}
           </p>
         </div>
+        <button
+          type="button"
+          className={`btn ${activeFilters > 0 ? 'btn-primary' : 'btn-secondary'}`}
+          aria-expanded={filtersOpen}
+          aria-controls="trend-filters"
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          Filtri{activeFilters > 0 ? ` (${activeFilters})` : ''}
+        </button>
       </div>
 
       <StatusBanner variant="error" message={error} />
 
-      {/* Filtri Categorie & Anno */}
-      <section className="surface-card" aria-label="Filtri per categoria e anno">
-        <div className="surface-card-header">
-          <div>
-            <h2 className="surface-card-title">Filtra per Categoria</h2>
-            <p className="field-hint" style={{ marginTop: '0.2rem' }}>
-              Tocca le categorie per includerle o escluderle dal calcolo
-            </p>
-          </div>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                clearCategories();
-                setSelectedYear('');
-              }}
-            >
-              Azzera selezione
-            </button>
+      {filtersOpen && (
+        <section id="trend-filters" className="surface-card" aria-label="Filtri andamento">
+          {availableYears.length > 0 && (
+            <div className="field-group">
+              <label htmlFor="trend-year" className="field-label">
+                Anno
+              </label>
+              <select
+                id="trend-year"
+                className="input-control"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+              >
+                <option value="">Tutti gli anni</option>
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
-        </div>
 
-        {/* Chips Categorie */}
-        <div className="chip-group" role="group" aria-label="Filtro categorie">
-          <button
-            type="button"
-            className="filter-chip"
-            aria-pressed={selectedCategories.length === 0}
-            onClick={clearCategories}
-          >
-            Tutte le categorie
-          </button>
-
-          {categories.map((cat) => {
-            const isSelected = selectedCategories.includes(cat.code);
-            return (
-              <button
-                key={cat.code}
-                type="button"
-                className="filter-chip"
-                aria-pressed={isSelected}
-                onClick={() => toggleCategory(cat.code)}
-              >
-                <span>{isSelected ? '✓' : '+'}</span>
-                <span>{cat.displayName}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Chips Anno se presenti più anni */}
-        {availableYears.length > 0 && (
-          <div style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
-            <span className="field-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-              Anno solare
-            </span>
-            <div className="chip-group" role="group" aria-label="Filtro anno">
-              <button
-                type="button"
-                className="filter-chip"
-                aria-pressed={selectedYear === ''}
-                onClick={() => setSelectedYear('')}
-              >
-                Tutti gli anni
-              </button>
-              {availableYears.map((yr) => (
+          <div className="field-group">
+            <span className="field-label">Categorie</span>
+            <div className="chip-group" role="group" aria-label="Filtro categorie">
+              {categories.map((cat) => (
                 <button
-                  key={yr}
+                  key={cat.code}
                   type="button"
                   className="filter-chip"
-                  aria-pressed={selectedYear === yr}
-                  onClick={() => setSelectedYear(selectedYear === yr ? '' : yr)}
+                  aria-pressed={selectedCategories.includes(cat.code)}
+                  onClick={() => toggleCategory(cat.code)}
                 >
-                  {yr}
+                  {cat.displayName}
                 </button>
               ))}
             </div>
           </div>
-        )}
-      </section>
 
-      {/* KPI del periodo */}
-      <section className="kpi-grid" aria-label="Indicatori del periodo">
-        <article className="kpi-card">
-          <span className="kpi-label">Totale Periodo</span>
-          {loading && monthlyRows.length === 0 ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">{formatCurrency(totalPeriodAmount)}</p>
+          {activeFilters > 0 && (
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  clearCategories();
+                  setSelectedYear('');
+                }}
+              >
+                Azzera filtri
+              </button>
+            </div>
           )}
-          <span className="kpi-caption">{selectedCategoriesCaption}</span>
+        </section>
+      )}
+
+      <section className="stat-pair" aria-label="Indicatori del periodo">
+        <article className="kpi-card">
+          <span className="kpi-label">Totale</span>
+          {isLoading ? <Skeleton height="2rem" /> : <p className="kpi-value">{formatCurrency(totalPeriodAmount)}</p>}
+          <span className="kpi-caption">{monthlyRows.length} mesi con spese</span>
         </article>
-
         <article className="kpi-card">
-          <span className="kpi-label">Media Mensile</span>
-          {loading && monthlyRows.length === 0 ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">{formatCurrency(averageMonthlyAmount)}</p>
-          )}
-          <span className="kpi-caption">Calcolata su {monthlyRows.length} mesi</span>
-        </article>
-
-        <article className="kpi-card">
-          <span className="kpi-label">Picco Mensile</span>
-          {loading && monthlyRows.length === 0 ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">
-              {peakMonth ? formatCurrency(peakMonth.totalAmount) : '—'}
-            </p>
-          )}
+          <span className="kpi-label">Media mensile</span>
+          {isLoading ? <Skeleton height="2rem" /> : <p className="kpi-value">{formatCurrency(averageMonthlyAmount)}</p>}
           <span className="kpi-caption">
-            {peakMonth ? peakMonth.monthLabel : 'Nessun picco'}
+            {peakMonth ? `picco: ${peakMonth.monthLabel}` : '—'}
           </span>
         </article>
-
-        <article className="kpi-card">
-          <span className="kpi-label">Mesi Registrati</span>
-          {loading && monthlyRows.length === 0 ? (
-            <Skeleton height="2rem" />
-          ) : (
-            <p className="kpi-value">{monthlyRows.length}</p>
-          )}
-          <span className="kpi-caption">Mesi con almeno una spesa</span>
-        </article>
       </section>
 
-      {/* Tabella mensile */}
-      <section className="surface-card" aria-labelledby="monthly-table-heading">
-        <div className="surface-card-header">
-          <h2 id="monthly-table-heading" className="surface-card-title">
-            Dettaglio Mese per Mese
-          </h2>
-          {selectedCategories.length > 0 && (
-            <span className="badge">
-              {selectedCategories.length} {selectedCategories.length === 1 ? 'categoria' : 'categorie'}
-            </span>
-          )}
+      <section className="surface-card" aria-label="Dettaglio">
+        <div className="segmented" role="tablist" aria-label="Raggruppa per">
+          <button type="button" role="tab" aria-selected={mode === 'months'} onClick={() => setMode('months')}>
+            Per mese
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'categories'}
+            onClick={() => setMode('categories')}
+          >
+            Per categoria
+          </button>
         </div>
 
-        {loading && monthlyRows.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <Skeleton height="3rem" />
-            <Skeleton height="3rem" />
-            <Skeleton height="3rem" />
-          </div>
+        {isLoading ? (
+          <>
+            <Skeleton height="2.75rem" />
+            <Skeleton height="2.75rem" />
+          </>
         ) : monthlyRows.length === 0 ? (
           <EmptyState
             icon="📅"
-            title="Nessun dato per il filtro selezionato"
-            description="Prova a selezionare un anno differente o includere tutte le categorie."
-            action={{
-              label: "Includi tutte le categorie",
-              onClick: clearCategories,
-            }}
+            title="Nessuna spesa nel periodo"
+            description="Prova a cambiare anno o categorie nei filtri."
           />
+        ) : mode === 'months' ? (
+          <ul className="plain-list">
+            {monthlyRows.map((row) => (
+              <li key={row.yearMonth} className="plain-list-item month-row">
+                <div className="expense-line">
+                  <div className="expense-line-main">
+                    <span className="expense-line-title">{row.monthLabel}</span>
+                    <span className="expense-line-meta">
+                      {row.expenseCount} spese · soprattutto {resolveCategoryLabel(row.topCategory, categories)}
+                    </span>
+                  </div>
+                  <span className="expense-line-amount">{formatCurrency(row.totalAmount)}</span>
+                </div>
+                <div className="meter-track" aria-hidden="true">
+                  <div className="meter-fill meter-neutral" style={{ width: `${row.shareOfPeakPercent}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <div className="table-scroll-wrapper">
-            <table className="expense-table">
-              <thead>
-                <tr>
-                  <th>Mese</th>
-                  <th>Movimenti</th>
-                  <th>Categoria Principale</th>
-                  <th>Grafico incidenza</th>
-                  <th className="text-end">Totale Mese</th>
-                </tr>
-              </thead>
-              <tbody>
-                {monthlyRows.map((row) => (
-                  <tr key={row.yearMonth}>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <strong>{row.monthLabel}</strong>
-                    </td>
-                    <td>{row.expenseCount} spese</td>
-                    <td>
-                      <span className="badge">
-                        {resolveCategoryLabel(row.topCategory, categories)}
-                      </span>
-                    </td>
-                    <td style={{ minWidth: '8rem' }}>
-                      <progress
-                        className="progress-bar"
-                        value={row.shareOfPeakPercent}
-                        max={100}
-                        title={`${row.shareOfPeakPercent}% del mese di picco`}
-                      />
-                    </td>
-                    <td className="amount-cell text-end">
-                      {formatCurrency(row.totalAmount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CategoryBreakdown
+            amountByCategory={categoryTotals}
+            totalAmount={totalPeriodAmount}
+            categories={categories}
+          />
         )}
       </section>
     </>

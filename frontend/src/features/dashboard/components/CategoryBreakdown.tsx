@@ -8,34 +8,29 @@ interface CategoryBreakdownProps {
   categories: CategoryMetadata[];
 }
 
-export function CategoryBreakdown({
-  amountByCategory,
-  totalAmount,
-  categories,
-}: CategoryBreakdownProps) {
+export function CategoryBreakdown({ amountByCategory, totalAmount, categories }: CategoryBreakdownProps) {
   const entries = Object.entries(amountByCategory).sort((a, b) => b[1] - a[1]);
 
   if (entries.length === 0) {
-    return (
-      <div className="empty-state">
-        <p>Nessun dato per categoria disponibile nel periodo selezionato.</p>
-      </div>
-    );
+    return <p className="page-description">Nessuna spesa nel periodo selezionato.</p>;
   }
 
   return (
-    <div className="category-list">
+    <div className="stack-md">
       {entries.map(([code, amount]) => {
         const pct = computePercentage(amount, totalAmount);
         return (
-          <div key={code} className="category-row">
-            <div className="category-row-header">
-              <span>{resolveCategoryLabel(code, categories)}</span>
-              <span>
-                <strong>{formatCurrency(amount)}</strong> ({pct}%)
+          <div key={code} className="budget-meter">
+            <div className="budget-meter-head">
+              <span className="budget-meter-label">{resolveCategoryLabel(code, categories)}</span>
+              <span className="budget-meter-amounts">
+                <strong>{formatCurrency(amount)}</strong>
+                <span className="text-muted"> · {pct}%</span>
               </span>
             </div>
-            <progress className="progress-bar" value={pct} max={100} />
+            <div className="meter-track" aria-hidden="true">
+              <div className="meter-fill meter-neutral" style={{ width: `${pct}%` }} />
+            </div>
           </div>
         );
       })}

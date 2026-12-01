@@ -14,6 +14,7 @@ import com.daniele.expensetracker.dto.ExpenseSummaryResponse;
 import com.daniele.expensetracker.mcp.ExpenseMcpTools;
 import com.daniele.expensetracker.messaging.ExpenseCreateEventMessage;
 import com.daniele.expensetracker.messaging.ExpenseRabbitMqConfig;
+import com.daniele.expensetracker.repository.CategoryBudgetRepository;
 import com.daniele.expensetracker.repository.ExpenseRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -61,8 +62,12 @@ class ExpenseTrackerIntegrationTest {
     @Autowired
     private RabbitTemplate rabbitTemplate;
 
+    @Autowired
+    private CategoryBudgetRepository budgetRepository;
+
     @BeforeEach
     void setUp() {
+        budgetRepository.deleteAll();
         expenseRepository.deleteAll();
     }
 
@@ -298,5 +303,68 @@ class ExpenseTrackerIntegrationTest {
                     assertThat(all.getFirst().getCategory()).isEqualTo("SPESA_ALIMENTARE_E_CASA");
                     assertThat(all.getFirst().getSubcategory()).isEqualTo("Spesa da scontrino OCR");
                 });
+    }
+
+    @Test
+    @DisplayName("REST API: budget per categoria, confronto con lo speso del mese e quota 50%")
+    void shouldManageCategoryBudgetsAgainstMonthlySpending() throws Exception {
+        for (String payload : List.of(
+                """
+                {"expenseDate": "2026-11-05", "storeName": "Cinema", "amount": 60.00, "category": "SVAGO", "shared": true}
+                """,
+                """
+                {"expenseDate": "2026-11-20", "storeName": "Steam", "amount": 50.00, "category": "SVAGO"}
+                """,
+                """
+                {"expenseDate": "2026-10-31", "storeName": "Teatro", "amount": 99.00, "category": "SVAGO"}
+                """)) {
+            mockMvc.perform(post("/api/v1/expenses").contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(put("/api/v1/expenses/budgets/svago")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyAmount\": 100}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryCode").value("SVAGO"))
+                .andExpect(jsonPath("$.monthlyAmount").value(100.00));
+
+        // Novembre a importo pieno: 60 + 50 = 110 su 100 -> sforato
+        mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.month").value("2026-11"))
+                .andExpect(jsonPath("$.budgets.length()").value(1))
+                .andExpect(jsonPath("$.budgets[0].spentAmount").value(110.00))
+                .andExpect(jsonPath("$.budgets[0].percentUsed").value(110))
+                .andExpect(jsonPath("$.budgets[0].status").value("OVER"))
+                .andExpect(jsonPath("$.totalRemaining").value(-10.00));
+
+        // Con quota 50% la spesa condivisa conta 30: 80 su 100 -> attenzione
+        mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11").param("splitShared", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budgets[0].spentAmount").value(80.00))
+                .andExpect(jsonPath("$.budgets[0].status").value("WARNING"));
+
+        // Aggiornamento importo (upsert) e validazione
+        mockMvc.perform(put("/api/v1/expenses/budgets/SVAGO")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyAmount\": 250}"))
+                .andExpect(status().isOk());
+        assertThat(budgetRepository.count()).isEqualTo(1);
+
+        mockMvc.perform(put("/api/v1/expenses/budgets/SVAGO")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyAmount\": 0}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/expenses/budgets/INESISTENTE")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyAmount\": 10}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete("/api/v1/expenses/budgets/SVAGO")).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/expenses/budgets/SVAGO")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11"))
+                .andExpect(jsonPath("$.budgets.length()").value(0))
+                .andExpect(jsonPath("$.totalBudget").value(0));
     }
 }

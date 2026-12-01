@@ -30,6 +30,9 @@ Microservizio principale che gestisce la persistenza delle spese su **PostgreSQL
 - `PATCH /api/v1/expenses/{id}` — Modifica parziale
 - `DELETE /api/v1/expenses/{id}` — Eliminazione spesa
 - `GET /api/v1/expenses/summary` — Riepilogo statistico (totale, media, aggregazioni per categoria e negozio)
+- `GET /api/v1/expenses/budgets?month=YYYY-MM&splitShared=true|false` — Budget mensili per categoria con speso, residuo e stato (`OK`, `WARNING` ≥ 80%, `OVER` ≥ 100%)
+- `PUT /api/v1/expenses/budgets/{categoryCode}` — Imposta o modifica il budget mensile di una categoria (`{"monthlyAmount": 300}`)
+- `DELETE /api/v1/expenses/budgets/{categoryCode}` — Rimuove il budget di una categoria
 - `GET /api/v1/expenses/categories` e `GET /api/v1/expenses/payment-methods`
 
 ### Tool MCP esposti (`expense-tracker-mcp-server`, endpoint `/sse`)

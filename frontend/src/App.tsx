@@ -3,6 +3,7 @@ import { useAuth } from './core/auth/useAuth';
 import { AppLayout, type AppSection } from './core/layout/AppLayout';
 import { MonthlyAnalyticsView } from './features/analytics/components/MonthlyAnalyticsView';
 import { AiAssistantView } from './features/assistant/components/AiAssistantView';
+import { BudgetsView } from './features/budgets/components/BudgetsView';
 import { LoginPage } from './features/auth/components/LoginPage';
 import { DashboardView } from './features/dashboard/components/DashboardView';
 import { CreateExpenseView } from './features/expenses/components/CreateExpenseView';
@@ -55,6 +56,7 @@ export function App() {
       onSelectSection={(sec) => {
         clearMessages();
         setActiveSection(sec);
+        window.scrollTo({ top: 0 });
       }}
       onRefresh={() => void refreshData(filters)}
       loading={loading}
@@ -73,14 +75,14 @@ export function App() {
       {activeSection === 'dashboard' && (
         <DashboardView
           summary={summary}
-          recentExpenses={expenses}
-          categories={categories}
           loading={loading}
           onNavigateCreate={() => setActiveSection('create')}
           onNavigateArchive={() => setActiveSection('archive')}
-          onNavigateMonthly={() => setActiveSection('monthly')}
+          onNavigateBudgets={() => setActiveSection('budgets')}
         />
       )}
+
+      {activeSection === 'budgets' && <BudgetsView categories={categories} />}
 
       {activeSection === 'monthly' && (
         <MonthlyAnalyticsView categories={categories} />

@@ -71,13 +71,27 @@ export function useMonthlyAnalytics(enabled: boolean) {
     return Array.from(years).sort((a, b) => b.localeCompare(a));
   }, [allExpenses]);
 
+  const filtered = useMemo(
+    () =>
+      allExpenses.filter((e) => {
+        const matchesYear = !selectedYear || e.expenseDate.startsWith(selectedYear);
+        const matchesCategory =
+          selectedCategories.length === 0 || selectedCategories.includes(e.category);
+        return matchesYear && matchesCategory;
+      }),
+    [allExpenses, selectedCategories, selectedYear]
+  );
+
+  // Totali per categoria sullo stesso insieme filtrato (vista "Per categoria")
+  const categoryTotals = useMemo<Record<string, number>>(() => {
+    const totals: Record<string, number> = {};
+    for (const exp of filtered) {
+      totals[exp.category] = (totals[exp.category] ?? 0) + getEffectiveAmount(exp.amount, exp.shared);
+    }
+    return totals;
+  }, [filtered, getEffectiveAmount]);
+
   const monthlyRows = useMemo<MonthlyBreakdownRow[]>(() => {
-    const filtered = allExpenses.filter((e) => {
-      const matchesYear = !selectedYear || e.expenseDate.startsWith(selectedYear);
-      const matchesCategory =
-        selectedCategories.length === 0 || selectedCategories.includes(e.category);
-      return matchesYear && matchesCategory;
-    });
 
     const grouped = new Map<
       string,
@@ -134,7 +148,7 @@ export function useMonthlyAnalytics(enabled: boolean) {
         shareOfPeakPercent: computePercentage(data.totalAmount, peakAmount),
       };
     });
-  }, [allExpenses, selectedCategories, selectedYear, splitShared, getEffectiveAmount]);
+  }, [filtered, splitShared, getEffectiveAmount]);
 
   const totalPeriodAmount = useMemo(
     () => monthlyRows.reduce((acc, row) => acc + row.totalAmount, 0),
@@ -159,6 +173,7 @@ export function useMonthlyAnalytics(enabled: boolean) {
     setSelectedYear,
     availableYears,
     monthlyRows,
+    categoryTotals,
     totalPeriodAmount,
     averageMonthlyAmount,
     peakMonth,

@@ -54,11 +54,8 @@ export function useExpenses(enabled: boolean) {
       try {
         const [pageResult, summaryResult] = await Promise.all([
           expensesApi.searchExpenses(activeFilters),
-          expensesApi.getSummary(
-            activeFilters.startDate || undefined,
-            activeFilters.endDate || undefined,
-            splitShared
-          ),
+          // Riepilogo globale (Home): indipendente dai filtri dell'archivio
+          expensesApi.getSummary(undefined, undefined, splitShared),
         ]);
         setExpenses(pageResult.content ?? []);
         setTotalElements(pageResult.page?.totalElements ?? pageResult.content?.length ?? 0);

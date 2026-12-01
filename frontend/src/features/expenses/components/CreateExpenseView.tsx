@@ -67,27 +67,37 @@ export function CreateExpenseView({
   };
 
   return (
-    <div style={{ maxWidth: '42rem', marginInline: 'auto', width: '100%' }}>
-      <div className="page-header-block" style={{ marginBottom: '1.25rem' }}>
-        <div>
-          <h1 className="page-title">Nuova Spesa</h1>
-          <p className="page-description">
-            Inserisci i dati del movimento contabile da salvare
-          </p>
-        </div>
+    <div className="narrow-page">
+      <div className="page-header-block">
+        <h1 className="page-title">Nuova spesa</h1>
       </div>
 
-      <section className="surface-card" aria-labelledby="new-expense-card-title">
-        <h2 id="new-expense-card-title" className="surface-card-title">
-          Dettagli Spesa
-        </h2>
-
+      <section className="surface-card" aria-label="Dati della spesa">
         <form ref={formRef} className="form-stack" onSubmit={handleSubmit}>
-          {/* Data e Importo */}
           <div className="form-grid-2">
             <div className="field-group">
+              <label htmlFor="create-amount" className="field-label">
+                Importo (€)
+              </label>
+              <input
+                id="create-amount"
+                name="amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                inputMode="decimal"
+                placeholder="0,00"
+                className="input-control font-mono"
+                required
+                autoFocus
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+
+            <div className="field-group">
               <label htmlFor="create-date" className="field-label">
-                Data *
+                Data
               </label>
               <input
                 id="create-date"
@@ -99,152 +109,111 @@ export function CreateExpenseView({
                 onChange={(e) => setExpenseDate(e.target.value)}
               />
             </div>
-
-            <div className="field-group">
-              <label htmlFor="create-amount" className="field-label">
-                Importo (€) *
-              </label>
-              <input
-                id="create-amount"
-                name="amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="es. 42.50"
-                className="input-control font-mono"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </div>
           </div>
 
-          {/* Negozio ed Esercente */}
-          <div className="form-grid-2">
-            <div className="field-group">
-              <label htmlFor="create-store" className="field-label">
-                Negozio / Esercente *
-              </label>
-              <input
-                id="create-store"
-                name="storeName"
-                type="text"
-                list="known-stores-list"
-                maxLength={150}
-                placeholder="es. CONAD, TIGOTÀ, ENI..."
-                className="input-control"
-                required
-                value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-              />
-              <datalist id="known-stores-list">
-                {KNOWN_STORES.map((store) => (
-                  <option key={store} value={store} />
-                ))}
-              </datalist>
-            </div>
-
-            <div className="field-group">
-              <label htmlFor="create-category" className="field-label">
-                Categoria *
-              </label>
-              <select
-                id="create-category"
-                name="category"
-                className="input-control"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value as ExpenseCategoryCode)}
-              >
-                {categories.map((cat) => (
-                  <option key={cat.code} value={cat.code}>
-                    {cat.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Sottocategoria e Note */}
-          <div className="form-grid-2">
-            <div className="field-group">
-              <label htmlFor="create-subcategory" className="field-label">
-                Sottocategoria (Opzionale)
-              </label>
-              <input
-                id="create-subcategory"
-                name="subcategory"
-                type="text"
-                placeholder="es. Spesa settimanale, Pranzo..."
-                className="input-control"
-                value={subcategory}
-                onChange={(e) => setSubcategory(e.target.value)}
-              />
-            </div>
-
-            <div className="field-group">
-              <label htmlFor="create-description" className="field-label">
-                Note o promemoria (Opzionale)
-              </label>
-              <input
-                id="create-description"
-                name="description"
-                type="text"
-                placeholder="Dettagli aggiuntivi..."
-                className="input-control"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Opzioni Condivisa e Ricorrente */}
-          <div className="form-grid-2">
-            <label className="checkbox-card" htmlFor="create-shared">
-              <input
-                id="create-shared"
-                type="checkbox"
-                checked={shared}
-                onChange={(e) => setShared(e.target.checked)}
-              />
-              <span>👥 Spesa condivisa (calcola quota al 50%)</span>
+          <div className="field-group">
+            <label htmlFor="create-store" className="field-label">
+              Negozio
             </label>
-
-            <label className="checkbox-card" htmlFor="create-recurring">
-              <input
-                id="create-recurring"
-                type="checkbox"
-                checked={recurring}
-                onChange={(e) => setRecurring(e.target.checked)}
-              />
-              <span>🔄 Spesa ricorrente / periodica</span>
-            </label>
+            <input
+              id="create-store"
+              name="storeName"
+              type="text"
+              list="known-stores-list"
+              maxLength={150}
+              placeholder="es. CONAD, ENI…"
+              className="input-control"
+              required
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+            />
+            <datalist id="known-stores-list">
+              {KNOWN_STORES.map((store) => (
+                <option key={store} value={store} />
+              ))}
+            </datalist>
           </div>
 
-          {/* Azioni in fondo: su mobile si impilano con il salvataggio in cima */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.75rem',
-              justifyContent: 'flex-end',
-              marginTop: '0.5rem',
-              flexDirection: 'row',
-            }}
-          >
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onSuccessNavigateArchive}
+          <div className="field-group">
+            <label htmlFor="create-category" className="field-label">
+              Categoria
+            </label>
+            <select
+              id="create-category"
+              name="category"
+              className="input-control"
+              required
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ExpenseCategoryCode)}
             >
+              {categories.map((cat) => (
+                <option key={cat.code} value={cat.code}>
+                  {cat.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <label className="checkbox-card" htmlFor="create-shared">
+            <input
+              id="create-shared"
+              type="checkbox"
+              checked={shared}
+              onChange={(e) => setShared(e.target.checked)}
+            />
+            <span>Condivisa (conta al 50%)</span>
+          </label>
+
+          <details className="disclosure">
+            <summary>Altri dettagli (facoltativi)</summary>
+            <div className="form-stack">
+              <div className="field-group">
+                <label htmlFor="create-subcategory" className="field-label">
+                  Sottocategoria
+                </label>
+                <input
+                  id="create-subcategory"
+                  name="subcategory"
+                  type="text"
+                  placeholder="es. Spesa settimanale"
+                  className="input-control"
+                  value={subcategory}
+                  onChange={(e) => setSubcategory(e.target.value)}
+                />
+              </div>
+
+              <div className="field-group">
+                <label htmlFor="create-description" className="field-label">
+                  Note
+                </label>
+                <input
+                  id="create-description"
+                  name="description"
+                  type="text"
+                  className="input-control"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+
+              <label className="checkbox-card" htmlFor="create-recurring">
+                <input
+                  id="create-recurring"
+                  type="checkbox"
+                  checked={recurring}
+                  onChange={(e) => setRecurring(e.target.checked)}
+                />
+                <span>Ricorrente (es. abbonamenti, bollette)</span>
+              </label>
+            </div>
+          </details>
+
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={onSuccessNavigateArchive}>
               Annulla
             </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting}
-            >
-              {submitting ? 'Salvataggio...' : 'Salva Movimento'}
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              {submitting ? 'Salvataggio…' : 'Salva spesa'}
             </button>
           </div>
         </form>

@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { useSplitShared } from '../context/SplitSharedContext';
 import { useTheme } from '../../theme/ThemeContext';
 
-export type AppSection = 'dashboard' | 'monthly' | 'archive' | 'create' | 'assistant';
+export type AppSection = 'dashboard' | 'archive' | 'budgets' | 'monthly' | 'create' | 'assistant';
 
 interface AppLayoutProps {
   activeSection: AppSection;
@@ -13,12 +13,13 @@ interface AppLayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { id: AppSection; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Panoramica', icon: '📊' },
-  { id: 'monthly', label: 'Spese Mensili', icon: '📅' },
-  { id: 'archive', label: 'Archivio', icon: '🧾' },
-  { id: 'create', label: 'Nuova Spesa', icon: '➕' },
-  { id: 'assistant', label: 'AI & OCR', icon: '🤖' },
+// "Nuova spesa" non è una sezione di navigazione: è l'azione principale nella topbar.
+const NAV_ITEMS: { id: AppSection; label: string }[] = [
+  { id: 'dashboard', label: 'Home' },
+  { id: 'archive', label: 'Spese' },
+  { id: 'budgets', label: 'Budget' },
+  { id: 'monthly', label: 'Andamento' },
+  { id: 'assistant', label: 'Assistente' },
 ];
 
 export function AppLayout({
@@ -31,116 +32,116 @@ export function AppLayout({
   const { userEmail, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { splitShared, toggleSplitShared } = useSplitShared();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  const closeMenu = () => menuRef.current?.removeAttribute('open');
+
+  // Chiude il menu impostazioni cliccando fuori o premendo Esc
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuRef.current?.open && !menuRef.current.contains(e.target as Node)) closeMenu();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const navButtons = NAV_ITEMS.map((item) => (
+    <button
+      key={item.id}
+      type="button"
+      className="nav-pill"
+      aria-current={activeSection === item.id ? 'page' : undefined}
+      onClick={() => onSelectSection(item.id)}
+    >
+      {item.label}
+    </button>
+  ));
 
   return (
     <div className="app-shell">
-      {/* Top Navbar Unificata */}
       <header className="top-navbar" aria-label="Navigazione principale">
         <div className="top-navbar-inner">
-          {/* Sinistra: Brand cliccabile per tornare alla Home */}
           <div className="navbar-left">
             <button
               type="button"
               className="brand-logo-btn"
               onClick={() => onSelectSection('dashboard')}
-              title="Torna alla Panoramica"
+              title="Torna alla Home"
             >
               <div className="brand-icon" aria-hidden="true">
                 €
               </div>
-              <div>
-                <span className="brand-title">Expense</span>
-                <span className="brand-badge"> Tracker</span>
-              </div>
+              <span className="brand-title">Spese</span>
             </button>
 
-            {/* Desktop Navigation Links */}
             <nav className="navbar-nav" aria-label="Sezioni">
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="nav-pill"
-                  aria-current={activeSection === item.id ? 'page' : undefined}
-                  onClick={() => onSelectSection(item.id)}
-                >
-                  <span aria-hidden="true">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
+              {navButtons}
             </nav>
           </div>
 
-          {/* Destra: Azioni globali e Utente */}
           <div className="navbar-right">
-            {/* Toggle Quota Condivisa 50% */}
             <button
               type="button"
-              className={`btn btn-sm ${splitShared ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={toggleSplitShared}
-              aria-pressed={splitShared}
-              title={
-                splitShared
-                  ? 'Filtro 50% attivo: le spese condivise sono dimezzate. Clicca per vedere importi interi.'
-                  : 'Clicca per dimezzare al 50% gli importi delle spese condivise'
-              }
+              className="btn btn-primary btn-sm"
+              aria-current={activeSection === 'create' ? 'page' : undefined}
+              onClick={() => onSelectSection('create')}
             >
-              <span aria-hidden="true">👥</span>
-              <span>{splitShared ? 'Quota 50%' : 'Tutte 100%'}</span>
+              + Spesa
             </button>
 
-            {/* Switch Tema Chiaro/Scuro */}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={toggleTheme}
-              aria-label="Cambia tema chiaro o scuro"
-              title={theme === 'light' ? 'Passa al tema scuro' : 'Passa al tema chiaro'}
-            >
-              {theme === 'light' ? '🌙' : '☀️'}
-            </button>
-
-            {/* Aggiorna */}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onRefresh}
-              disabled={loading}
-              title="Aggiorna dati"
-            >
-              {loading ? '...' : '↻'}
-            </button>
-
-            {/* Logout */}
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={logout}
-              title={`Disconnetti (${userEmail || 'sessione attiva'})`}
-            >
-              Esci
-            </button>
+            <details ref={menuRef} className="settings-menu">
+              <summary className="btn btn-ghost btn-sm btn-icon" aria-label="Impostazioni" title="Impostazioni">
+                ⚙{splitShared && <span className="settings-dot" aria-hidden="true" />}
+              </summary>
+              <div className="settings-menu-panel" role="menu">
+                <label className="settings-menu-item">
+                  <span>
+                    Spese condivise al 50%
+                    <small className="field-hint">Dimezza gli importi condivisi in tutte le viste</small>
+                  </span>
+                  <input type="checkbox" checked={splitShared} onChange={toggleSplitShared} />
+                </label>
+                <button
+                  type="button"
+                  className="settings-menu-item"
+                  onClick={() => {
+                    toggleTheme();
+                    closeMenu();
+                  }}
+                >
+                  {theme === 'light' ? '🌙 Tema scuro' : '☀️ Tema chiaro'}
+                </button>
+                <button
+                  type="button"
+                  className="settings-menu-item"
+                  disabled={loading}
+                  onClick={() => {
+                    onRefresh();
+                    closeMenu();
+                  }}
+                >
+                  ↻ Aggiorna dati
+                </button>
+                <button type="button" className="settings-menu-item settings-menu-danger" onClick={logout}>
+                  Esci{userEmail ? ` (${userEmail})` : ''}
+                </button>
+              </div>
+            </details>
           </div>
         </div>
 
-        {/* Mobile Navigation Strip (scorre orizzontalmente sotto la navbar, zero invasività sul fondo) */}
         <nav className="mobile-nav-strip" aria-label="Navigazione mobile">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="nav-pill"
-              aria-current={activeSection === item.id ? 'page' : undefined}
-              onClick={() => onSelectSection(item.id)}
-            >
-              <span aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
-          ))}
+          {navButtons}
         </nav>
       </header>
 
-      {/* Main Centered Content */}
       <main className="main-container">{children}</main>
     </div>
   );
