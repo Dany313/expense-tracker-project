@@ -10,3 +10,15 @@ resources:
   - receipt-ocr-service.yaml
   - expense-agent-service.yaml
   - ingress.yaml
+
+# Tag immagini gestiti dalla CI: dopo ogni build riuscita su `main`, il job
+# `update-manifests` imposta newTag a `sha-<commit>` e ArgoCD esegue il rollout.
+images:
+  - name: ghcr.io/dany313/expense-api-gateway
+    newTag: latest
+  - name: ghcr.io/dany313/expense-service
+    newTag: latest
+  - name: ghcr.io/dany313/expense-receipt-ocr-service
+    newTag: latest
+  - name: ghcr.io/dany313/expense-agent-service
+    newTag: latest
