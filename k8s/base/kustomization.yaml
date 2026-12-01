@@ -15,10 +15,10 @@ resources:
 # `update-manifests` imposta newTag a `sha-<commit>` e ArgoCD esegue il rollout.
 images:
   - name: ghcr.io/dany313/expense-api-gateway
-    newTag: latest
+    newTag: sha-3c22051
   - name: ghcr.io/dany313/expense-service
-    newTag: latest
+    newTag: sha-3c22051
   - name: ghcr.io/dany313/expense-receipt-ocr-service
-    newTag: latest
+    newTag: sha-3c22051
   - name: ghcr.io/dany313/expense-agent-service
-    newTag: latest
+    newTag: sha-3c22051
