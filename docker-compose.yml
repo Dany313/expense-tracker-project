@@ -23,30 +23,7 @@ services:
       retries: 5
 
   # -------------------------------------------------------------------
-  # 2. Message Broker & DLQ (RabbitMQ 4 con Management Web UI)
-  # -------------------------------------------------------------------
-  rabbitmq:
-    image: rabbitmq:4-management-alpine
-    container_name: expense-tracker-rabbitmq
-    restart: unless-stopped
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-expense_user}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-expense_pass}
-    ports:
-      - "${RABBITMQ_PORT:-5672}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    networks:
-      - expense-network
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  # -------------------------------------------------------------------
-  # 3. Core Expense Backend & MCP Server (Porta 8080)
+  # 2. Core Expense Backend & MCP Server (Porta 8080)
   # -------------------------------------------------------------------
   expense-service:
     build:
@@ -59,10 +36,6 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: ${RABBITMQ_USER:-expense_user}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-expense_pass}
     ports:
       - "8080:8080"
     networks:
@@ -70,11 +43,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
 
   # -------------------------------------------------------------------
-  # 4. Edge API Gateway & Auth Guard (Porta 8085)
+  # 3. Edge API Gateway & Auth Guard (Porta 8085)
   # -------------------------------------------------------------------
   api-gateway:
     build:
@@ -95,7 +66,7 @@ services:
         condition: service_started
 
   # -------------------------------------------------------------------
-  # 5. Frontend Web Application (React 19 + Nginx Reverse Proxy)
+  # 4. Frontend Web Application (React 19 + Nginx Reverse Proxy)
   # -------------------------------------------------------------------
   frontend:
     build:
@@ -113,7 +84,6 @@ services:
 
 volumes:
   postgres_data:
-  rabbitmq_data:
 
 networks:
   expense-network:

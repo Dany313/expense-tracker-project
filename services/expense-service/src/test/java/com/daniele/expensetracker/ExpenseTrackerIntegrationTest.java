@@ -12,24 +12,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.daniele.expensetracker.dto.ExpenseResponse;
 import com.daniele.expensetracker.dto.ExpenseSummaryResponse;
 import com.daniele.expensetracker.mcp.ExpenseMcpTools;
-import com.daniele.expensetracker.messaging.ExpenseCreateEventMessage;
-import com.daniele.expensetracker.messaging.ExpenseRabbitMqConfig;
 import com.daniele.expensetracker.repository.CategoryBudgetRepository;
 import com.daniele.expensetracker.repository.ExpenseRepository;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -58,9 +52,6 @@ class ExpenseTrackerIntegrationTest {
 
     @Autowired
     private ToolCallbackProvider toolCallbackProvider;
-
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
 
     @Autowired
     private CategoryBudgetRepository budgetRepository;
@@ -269,40 +260,6 @@ class ExpenseTrackerIntegrationTest {
         Map<String, Object> deleteResult = expenseMcpTools.deleteExpense(created.id().toString());
         assertThat(deleteResult).containsEntry("deleted", true);
         assertThat(expenseRepository.count()).isZero();
-    }
-
-    @Test
-    @DisplayName("RabbitMQ Queue: Consuma ExpenseCreateEventMessage dalla coda expense.create.queue e salva su PostgreSQL")
-    void shouldConsumeExpenseCreateCommandFromRabbitMqQueue() {
-        ExpenseCreateEventMessage eventMessage = new ExpenseCreateEventMessage(
-                UUID.randomUUID(),
-                "receipt-ocr-service",
-                LocalDate.of(2026, 10, 22),
-                "Spazio Conad",
-                new BigDecimal("63.45"),
-                "SPESA_ALIMENTARE_E_CASA",
-                "Spesa da scontrino OCR",
-                "Importato via RabbitMQ da receipt-ocr-service",
-                false
-        );
-
-        rabbitTemplate.convertAndSend(
-                ExpenseRabbitMqConfig.EXCHANGE_NAME,
-                ExpenseRabbitMqConfig.EXPENSE_CREATE_ROUTING_KEY,
-                eventMessage
-        );
-
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(10))
-                .pollInterval(Duration.ofMillis(100))
-                .untilAsserted(() -> {
-                    var all = expenseRepository.findAll();
-                    assertThat(all).hasSize(1);
-                    assertThat(all.getFirst().getStoreName()).isEqualTo("CONAD");
-                    assertThat(all.getFirst().getAmount()).isEqualByComparingTo("63.45");
-                    assertThat(all.getFirst().getCategory()).isEqualTo("SPESA_ALIMENTARE_E_CASA");
-                    assertThat(all.getFirst().getSubcategory()).isEqualTo("Spesa da scontrino OCR");
-                });
     }
 
     @Test
