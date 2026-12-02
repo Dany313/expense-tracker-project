@@ -12,4 +12,4 @@ resources:
 # `update-manifests` imposta newTag a `sha-<commit>` e ArgoCD esegue il rollout.
 images:
   - name: ghcr.io/dany313/expense-tracker
-    newTag: sha-79ade17
+    newTag: sha-cf33780
