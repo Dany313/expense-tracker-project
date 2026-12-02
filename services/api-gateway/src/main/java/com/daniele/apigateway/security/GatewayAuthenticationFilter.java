@@ -45,9 +45,8 @@ public class GatewayAuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
-        // Endpoint pubblici sul Gateway: autenticazione, webhook Telegram (protetto da Secret Token + User ID Whitelist) e healthcheck
+        // Endpoint pubblici sul Gateway: autenticazione, healthcheck e documentazione API
         return path.startsWith("/api/v1/auth")
-                || path.startsWith("/api/v1/telegram/webhook")
                 || path.startsWith("/actuator/health")
                 || path.startsWith("/swagger-ui")
                 || path.startsWith("/api-docs");

@@ -17,14 +17,6 @@ export default defineConfig({
         target: gatewayOrBackendTarget,
         changeOrigin: true,
       },
-      '/api/v1/ocr': {
-        target: authGatewayTarget,
-        changeOrigin: true,
-      },
-      '/api/v1/agent': {
-        target: authGatewayTarget,
-        changeOrigin: true,
-      },
     },
   },
 });

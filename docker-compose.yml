@@ -74,59 +74,7 @@ services:
         condition: service_healthy
 
   # -------------------------------------------------------------------
-  # 4. Receipt OCR & Vision Service (Porta 8081)
-  # -------------------------------------------------------------------
-  receipt-ocr-service:
-    build:
-      context: .
-      dockerfile: services/receipt-ocr-service/Dockerfile
-    container_name: expense-tracker-receipt-ocr-service
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: ${RABBITMQ_USER:-expense_user}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-expense_pass}
-    ports:
-      - "8081:8081"
-    networks:
-      - expense-network
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  # -------------------------------------------------------------------
-  # 5. AI Assistant & Telegram Webhook Service (Porta 8082)
-  # -------------------------------------------------------------------
-  expense-agent-service:
-    build:
-      context: .
-      dockerfile: services/expense-agent-service/Dockerfile
-    container_name: expense-tracker-expense-agent-service
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      EXPENSE_SERVICE_URL: http://expense-service:8080
-      RECEIPT_OCR_SERVICE_URL: http://receipt-ocr-service:8081
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USERNAME: ${RABBITMQ_USER:-expense_user}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-expense_pass}
-    ports:
-      - "8082:8082"
-    networks:
-      - expense-network
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      expense-service:
-        condition: service_started
-
-  # -------------------------------------------------------------------
-  # 6. Edge API Gateway & Auth Guard (Porta 8085)
+  # 4. Edge API Gateway & Auth Guard (Porta 8085)
   # -------------------------------------------------------------------
   api-gateway:
     build:
@@ -138,8 +86,6 @@ services:
       - .env
     environment:
       EXPENSE_SERVICE_URL: http://expense-service:8080
-      RECEIPT_OCR_SERVICE_URL: http://receipt-ocr-service:8081
-      EXPENSE_AGENT_SERVICE_URL: http://expense-agent-service:8082
     ports:
       - "8085:8085"
     networks:
@@ -147,13 +93,9 @@ services:
     depends_on:
       expense-service:
         condition: service_started
-      receipt-ocr-service:
-        condition: service_started
-      expense-agent-service:
-        condition: service_started
 
   # -------------------------------------------------------------------
-  # 7. Frontend Web Application (React 19 + Nginx Reverse Proxy)
+  # 5. Frontend Web Application (React 19 + Nginx Reverse Proxy)
   # -------------------------------------------------------------------
   frontend:
     build:

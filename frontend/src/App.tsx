@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useAuth } from './core/auth/useAuth';
 import { AppLayout, type AppSection } from './core/layout/AppLayout';
 import { MonthlyAnalyticsView } from './features/analytics/components/MonthlyAnalyticsView';
-import { AiAssistantView } from './features/assistant/components/AiAssistantView';
 import { BudgetsView } from './features/budgets/components/BudgetsView';
 import { CategoriesView } from './features/categories/components/CategoriesView';
 import { LoginPage } from './features/auth/components/LoginPage';
@@ -118,10 +117,6 @@ export function App() {
           onCreateExpense={createExpense}
           onSuccessNavigateArchive={() => setActiveSection('archive')}
         />
-      )}
-
-      {activeSection === 'assistant' && (
-        <AiAssistantView onRefreshExpenses={() => refreshData(filters)} />
       )}
     </AppLayout>
   );

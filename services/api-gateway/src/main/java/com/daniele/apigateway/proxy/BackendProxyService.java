@@ -37,14 +37,10 @@ public class BackendProxyService {
 
     private final RestClient restClient;
     private final String expenseServiceUrl;
-    private final String receiptOcrServiceUrl;
-    private final String expenseAgentServiceUrl;
     private final String m2mSecret;
 
     public BackendProxyService(
             @Value("${gateway.routes.expense-service-url:http://localhost:8080}") String expenseServiceUrl,
-            @Value("${gateway.routes.receipt-ocr-service-url:http://localhost:8081}") String receiptOcrServiceUrl,
-            @Value("${gateway.routes.expense-agent-service-url:http://localhost:8082}") String expenseAgentServiceUrl,
             @Value("${gateway.security.m2m-secret:expense-tracker-internal-m2m-secret-change-me}") String m2mSecret
     ) {
         this.restClient = RestClient.builder()
@@ -53,21 +49,11 @@ public class BackendProxyService {
                 })
                 .build();
         this.expenseServiceUrl = trimTrailingSlash(expenseServiceUrl);
-        this.receiptOcrServiceUrl = trimTrailingSlash(receiptOcrServiceUrl);
-        this.expenseAgentServiceUrl = trimTrailingSlash(expenseAgentServiceUrl);
         this.m2mSecret = m2mSecret != null ? m2mSecret.trim() : "";
     }
 
     public ResponseEntity<?> forwardToExpenseService(HttpServletRequest request, byte[] body) {
         return forwardRequest(expenseServiceUrl, request, body);
-    }
-
-    public ResponseEntity<?> forwardToReceiptOcrService(HttpServletRequest request, byte[] body) {
-        return forwardRequest(receiptOcrServiceUrl, request, body);
-    }
-
-    public ResponseEntity<?> forwardToExpenseAgentService(HttpServletRequest request, byte[] body) {
-        return forwardRequest(expenseAgentServiceUrl, request, body);
     }
 
     private ResponseEntity<?> forwardRequest(String targetBaseUrl, HttpServletRequest request, byte[] body) {

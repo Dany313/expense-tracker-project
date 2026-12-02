@@ -56,9 +56,7 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
       <div className="page-header-block">
         <div>
           <h1 className="page-title">Categorie</h1>
-          <p className="page-description">
-            {categories.length} categorie · le parole chiave aiutano l'assistente e la lettura degli scontrini
-          </p>
+          <p className="page-description">{categories.length} categorie</p>
         </div>
       </div>
 
@@ -94,10 +92,10 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
               setShowAddForm(false);
               setError(null);
             }}
-            onSave={async (displayName, synonyms) => {
+            onSave={async (displayName) => {
               const code = toCategoryCode(displayName);
               const ok = await run(
-                () => expensesApi.createCategory({ code, displayName, synonyms }),
+                () => expensesApi.createCategory({ code, displayName }),
                 `Categoria "${displayName}" creata.`,
                 'Errore nella creazione della categoria.'
               );
@@ -126,9 +124,9 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
                       setEditingCode(null);
                       setError(null);
                     }}
-                    onSave={async (displayName, synonyms) => {
+                    onSave={async (displayName) => {
                       const ok = await run(
-                        () => expensesApi.updateCategory(category.code, { code: category.code, displayName, synonyms }),
+                        () => expensesApi.updateCategory(category.code, { code: category.code, displayName }),
                         `Categoria "${displayName}" aggiornata.`,
                         'Errore nel salvataggio della categoria.'
                       );
@@ -156,9 +154,6 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
                   >
                     <div className="expense-line-main">
                       <span className="expense-line-title">{category.displayName}</span>
-                      <span className="expense-line-meta">
-                        {category.synonyms ? category.synonyms : 'Nessuna parola chiave'}
-                      </span>
                     </div>
                     <span className="font-mono text-xs text-muted">{category.code}</span>
                   </button>
@@ -180,14 +175,13 @@ interface CategoryFormProps {
   saving: boolean;
   /** Errore dell'ultima operazione, mostrato dentro il form aperto così resta visibile. */
   error: string | null;
-  onSave: (displayName: string, synonyms: string) => Promise<void>;
+  onSave: (displayName: string) => Promise<void>;
   onDelete?: () => Promise<void>;
   onCancel: () => void;
 }
 
 function CategoryForm({ idPrefix, category, existingCodes, saving, error, onSave, onDelete, onCancel }: CategoryFormProps) {
   const [name, setName] = useState(category?.displayName ?? '');
-  const [synonyms, setSynonyms] = useState(category?.synonyms ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const newCode = category ? null : toCategoryCode(name);
   const duplicate = Boolean(newCode && existingCodes?.has(newCode));
@@ -195,7 +189,7 @@ function CategoryForm({ idPrefix, category, existingCodes, saving, error, onSave
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!name.trim() || (newCode !== null && (!newCode || duplicate))) return;
-    void onSave(name.trim(), synonyms.trim());
+    void onSave(name.trim());
   };
 
   return (
@@ -220,19 +214,6 @@ function CategoryForm({ idPrefix, category, existingCodes, saving, error, onSave
             <span className="font-mono">{newCode}</span>
           </p>
         )}
-      </div>
-      <div className="field-group">
-        <label htmlFor={`${idPrefix}-synonyms`} className="field-label">
-          Parole chiave (facoltative)
-        </label>
-        <input
-          id={`${idPrefix}-synonyms`}
-          className="input-control"
-          placeholder="es. veterinario, crocchette, toelettatura"
-          value={synonyms}
-          onChange={(e) => setSynonyms(e.target.value)}
-        />
-        <p className="field-hint">Separate da virgola: aiutano l'AI a scegliere questa categoria.</p>
       </div>
       <StatusBanner variant="error" message={error} />
       <div className="form-actions">

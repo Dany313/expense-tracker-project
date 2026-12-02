@@ -24,20 +24,4 @@ public class GatewayReverseProxyController {
     ) {
         return backendProxyService.forwardToExpenseService(request, body);
     }
-
-    @RequestMapping({"/api/v1/ocr", "/api/v1/ocr/**"})
-    public ResponseEntity<?> proxyReceiptOcr(
-            HttpServletRequest request,
-            @RequestBody(required = false) byte[] body
-    ) {
-        return backendProxyService.forwardToReceiptOcrService(request, body);
-    }
-
-    @RequestMapping({"/api/v1/agent", "/api/v1/agent/**", "/api/v1/telegram", "/api/v1/telegram/**"})
-    public ResponseEntity<?> proxyExpenseAgentAndTelegram(
-            HttpServletRequest request,
-            @RequestBody(required = false) byte[] body
-    ) {
-        return backendProxyService.forwardToExpenseAgentService(request, body);
-    }
 }

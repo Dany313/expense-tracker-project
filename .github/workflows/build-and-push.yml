@@ -38,12 +38,6 @@ jobs:
           - service: expense-service
             dockerfile: services/expense-service/Dockerfile
             image_name: expense-service
-          - service: receipt-ocr-service
-            dockerfile: services/receipt-ocr-service/Dockerfile
-            image_name: expense-receipt-ocr-service
-          - service: expense-agent-service
-            dockerfile: services/expense-agent-service/Dockerfile
-            image_name: expense-agent-service
 
     steps:
       - name: Checkout Repository

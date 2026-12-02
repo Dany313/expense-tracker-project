@@ -129,7 +129,7 @@ export function DashboardView({
           <EmptyState
             icon="💳"
             title="Ancora nessuna spesa"
-            description="Registra la prima spesa a mano o fotografa uno scontrino dall'Assistente."
+            description="Registra la prima spesa per iniziare."
             action={{ label: '+ Aggiungi spesa', onClick: onNavigateCreate }}
           />
         ) : (

@@ -7,8 +7,6 @@ resources:
   - configmap.yaml
   - api-gateway.yaml
   - expense-service.yaml
-  - receipt-ocr-service.yaml
-  - expense-agent-service.yaml
   - ingress.yaml
 
 # Tag immagini gestiti dalla CI: dopo ogni build riuscita su `main`, il job
@@ -17,8 +15,4 @@ images:
   - name: ghcr.io/dany313/expense-api-gateway
     newTag: sha-fe5c830
   - name: ghcr.io/dany313/expense-service
-    newTag: sha-fe5c830
-  - name: ghcr.io/dany313/expense-receipt-ocr-service
-    newTag: sha-fe5c830
-  - name: ghcr.io/dany313/expense-agent-service
     newTag: sha-fe5c830

@@ -7,8 +7,6 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 COPY services/api-gateway/pom.xml services/api-gateway/
 COPY services/expense-service/pom.xml services/expense-service/
-COPY services/receipt-ocr-service/pom.xml services/receipt-ocr-service/
-COPY services/expense-agent-service/pom.xml services/expense-agent-service/
 
 # Copy sources for api-gateway
 COPY services/api-gateway/src services/api-gateway/src

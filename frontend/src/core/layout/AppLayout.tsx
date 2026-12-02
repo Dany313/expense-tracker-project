@@ -3,7 +3,7 @@ import { useAuth } from '../auth/useAuth';
 import { useSplitShared } from '../context/SplitSharedContext';
 import { useTheme } from '../../theme/ThemeContext';
 
-export type AppSection = 'dashboard' | 'archive' | 'budgets' | 'monthly' | 'create' | 'assistant' | 'categories';
+export type AppSection = 'dashboard' | 'archive' | 'budgets' | 'monthly' | 'create' | 'categories';
 
 interface AppLayoutProps {
   activeSection: AppSection;
@@ -19,7 +19,6 @@ const NAV_ITEMS: { id: AppSection; label: string }[] = [
   { id: 'archive', label: 'Spese' },
   { id: 'budgets', label: 'Budget' },
   { id: 'monthly', label: 'Andamento' },
-  { id: 'assistant', label: 'Assistente' },
 ];
 
 export function AppLayout({

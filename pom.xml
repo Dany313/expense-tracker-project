@@ -21,8 +21,6 @@
     <modules>
         <module>services/api-gateway</module>
         <module>services/expense-service</module>
-        <module>services/receipt-ocr-service</module>
-        <module>services/expense-agent-service</module>
     </modules>
 
     <properties>
