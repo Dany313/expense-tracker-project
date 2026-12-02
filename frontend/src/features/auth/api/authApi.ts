@@ -20,17 +20,4 @@ export const authApi = {
     setStoredJwt(response.accessToken);
     return response;
   },
-
-  async loginWithGoogleIdToken(idToken: string): Promise<AuthTokenResponse> {
-    const response = await httpRequest<AuthTokenResponse>(
-      `${AUTH_BASE}/google`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ idToken }),
-      },
-      true
-    );
-    setStoredJwt(response.accessToken);
-    return response;
-  },
 };

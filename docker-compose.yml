@@ -37,6 +37,7 @@ services:
       POSTGRES_PORT: 5432
       # Solo per lo sviluppo locale: in produzione il segreto sta nel Secret Kubernetes
       GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-local-dev-only-jwt-secret-not-for-production}
+      API_DOCS_ENABLED: "true"
     ports:
       - "8080:8080"
     networks:

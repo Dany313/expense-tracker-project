@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,15 +35,17 @@ public class AuthController {
     private final JwtTokenService jwtTokenService;
     private final GoogleOidcTokenVerifier googleOidcTokenVerifier;
     private final ApiAuthenticationFilter authFilter;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     public AuthController(
-            @Value("${auth.auth-enabled:true}") boolean authEnabled,
+            @Value("${auth.enabled:true}") boolean authEnabled,
             @Value("${auth.allowed-email:daniele@example.com}") String allowedEmail,
             @Value("${auth.google-client-id:}") String googleClientId,
             @Value("${auth.access-passphrase:}") String accessPassphrase,
             JwtTokenService jwtTokenService,
             GoogleOidcTokenVerifier googleOidcTokenVerifier,
-            ApiAuthenticationFilter authFilter
+            ApiAuthenticationFilter authFilter,
+            LoginAttemptLimiter loginAttemptLimiter
     ) {
         this.authEnabled = authEnabled;
         this.allowedEmail = allowedEmail != null ? allowedEmail.trim() : "";
@@ -51,6 +54,7 @@ public class AuthController {
         this.jwtTokenService = jwtTokenService;
         this.googleOidcTokenVerifier = googleOidcTokenVerifier;
         this.authFilter = authFilter;
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     public record PassphraseLoginRequest(@NotBlank(message = "La passphrase è obbligatoria") String passphrase) {
@@ -119,6 +123,19 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Esegue il login con la passphrase personale e restituisce un JWT firmato")
     public ResponseEntity<?> loginWithPassphrase(@Valid @RequestBody PassphraseLoginRequest request) {
+        Optional<Duration> blockedFor = loginAttemptLimiter.retryAfter();
+        if (blockedFor.isPresent()) {
+            long seconds = Math.max(1, blockedFor.get().toSeconds());
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Troppi tentativi con passphrase errata. Riprova tra " + ((seconds + 59) / 60) + " minuti."
+            );
+            problem.setTitle("Login temporaneamente bloccato");
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+                    .body(problem);
+        }
+
         if (accessPassphrase.isBlank() || !MessageDigest.isEqual(
                 request.passphrase().trim().getBytes(StandardCharsets.UTF_8),
                 accessPassphrase.getBytes(StandardCharsets.UTF_8)
@@ -128,9 +145,11 @@ public class AuthController {
                     "Passphrase di accesso non valida"
             );
             problem.setTitle("Credenziali non valide");
+            loginAttemptLimiter.recordFailure();
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
         }
 
+        loginAttemptLimiter.reset();
         String subject = allowedEmail.isBlank() ? "owner@expense-tracker.local" : allowedEmail;
         String jwt = jwtTokenService.issueToken(subject, "PASSPHRASE");
         return ResponseEntity.ok(new AuthTokenResponse(

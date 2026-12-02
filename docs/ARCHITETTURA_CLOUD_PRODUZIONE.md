@@ -91,6 +91,9 @@ ssh oracle-prod "sudo k3s kubectl get secret expense-tracker-secrets -n expense-
 | `/actuator/health` | Pubblico (usato dalle probe) |
 | `/api/**`, altri `/actuator/**` | JWT di login (o ID token Google dell'email autorizzata) |
 | `/mcp` | Solo `Authorization: Bearer <MCP_ACCESS_TOKEN>` |
+| `/swagger-ui`, `/api-docs` | Spenti in produzione (404) |
+
+Il login con passphrase è limitato: dopo 10 tentativi sbagliati in 15 minuti risponde `429` fino a fine finestra (conteggio globale, perché l'IP del client dietro Vercel non è affidabile). Per disconnettere tutti i dispositivi si cambia `GATEWAY_JWT_SECRET`.
 
 ---
 

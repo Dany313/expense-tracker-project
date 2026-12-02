@@ -344,4 +344,12 @@ class ExpenseTrackerIntegrationTest {
                 .andExpect(jsonPath("$.budgets.length()").value(0))
                 .andExpect(jsonPath("$.totalBudget").value(0));
     }
+
+    @Test
+    @DisplayName("Con il login disattivato lo stato dice che l'autenticazione non è richiesta")
+    void shouldReportAuthNotRequiredWhenDisabled() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authRequired").value(false));
+    }
 }

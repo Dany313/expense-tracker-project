@@ -8,7 +8,6 @@ export interface AuthContextValue {
   userEmail: string | null;
   authError: string | null;
   loginWithPassphrase: (passphrase: string) => Promise<void>;
-  loginWithGoogleToken: (idToken: string) => Promise<void>;
   logout: () => void;
   clearAuthError: () => void;
 }
@@ -60,13 +59,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserEmail(tokenRes.userEmail);
   };
 
-  const loginWithGoogleToken = async (idToken: string) => {
-    setAuthError(null);
-    const tokenRes = await authApi.loginWithGoogleIdToken(idToken);
-    setIsAuthenticated(true);
-    setUserEmail(tokenRes.userEmail);
-  };
-
   const logout = () => {
     setStoredJwt(null);
     setIsAuthenticated(false);
@@ -84,7 +76,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userEmail,
         authError,
         loginWithPassphrase,
-        loginWithGoogleToken,
         logout,
         clearAuthError,
       }}

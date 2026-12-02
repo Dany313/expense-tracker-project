@@ -30,6 +30,7 @@ docker compose up -d --build
 | :--- | :--- |
 | Frontend (Nginx) | http://localhost:3000 |
 | Backend (API + MCP) | http://localhost:8080 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
 | PostgreSQL | `localhost:5432` (DB `expense_tracker`) |
 
 Le variabili sono lette da `.env` (non versionato). In locale `GATEWAY_JWT_SECRET` ha un valore di comodo definito in `docker-compose.yml`; in produzione sta solo nel Secret Kubernetes.

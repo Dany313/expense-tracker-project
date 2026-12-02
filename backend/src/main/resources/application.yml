@@ -65,6 +65,9 @@ auth:
   access-passphrase: ${GATEWAY_ACCESS_PASSPHRASE:}
   # Chiave per assistenti AI esterni sul server MCP (/mcp). Vuota = MCP chiuso.
   mcp-token: ${MCP_ACCESS_TOKEN:}
+  # Blocco anti-tentativi: dopo N passphrase sbagliate nella finestra, login bloccato fino a fine finestra
+  login-max-failures: ${LOGIN_MAX_FAILURES:10}
+  login-window-minutes: ${LOGIN_WINDOW_MINUTES:15}
 
 management:
   endpoints:
@@ -77,10 +80,14 @@ management:
       probes:
         enabled: true
 
+# Documentazione API (Swagger): spenta di default, così in produzione non è pubblica.
+# In locale si accende con API_DOCS_ENABLED=true (già impostato in docker-compose.yml).
 springdoc:
   api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
     path: /api-docs
   swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
     path: /swagger-ui.html
     operations-sorter: method
     tags-sorter: alpha

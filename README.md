@@ -32,8 +32,9 @@ Pacchetti principali in `com.daniele.expensetracker`:
 | `mcp` | Strumenti MCP per assistenti AI esterni |
 
 ### Autenticazione
-- `POST /api/v1/auth/login` (`{"passphrase": "..."}`) e `POST /api/v1/auth/google` (`{"idToken": "..."}`) restituiscono un JWT.
-- Tutte le altre API richiedono `Authorization: Bearer <JWT>`. Pubblici solo `/api/v1/auth/**`, `/actuator/health` e la documentazione OpenAPI.
+- `POST /api/v1/auth/login` (`{"passphrase": "..."}`) restituisce un JWT valido 30 giorni. Dopo 10 passphrase sbagliate in 15 minuti il login risponde `429` fino a fine finestra.
+- `POST /api/v1/auth/google` (`{"idToken": "..."}`) è pronto lato backend ma oggi non è usato dal frontend.
+- Tutte le altre API richiedono `Authorization: Bearer <JWT>`. Pubblici solo `/api/v1/auth/**` e `/actuator/health`. La documentazione Swagger è spenta di default (`API_DOCS_ENABLED=true` per accenderla, già attivo in `docker-compose.yml`).
 - Il segreto di firma (`GATEWAY_JWT_SECRET`, min. 32 caratteri) non ha valori di default: senza, l'app non parte.
 - Il login Google è attivo solo se è configurato `GOOGLE_OIDC_CLIENT_ID`.
 

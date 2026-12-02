@@ -3,13 +3,16 @@ package com.daniele.expensetracker;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.daniele.expensetracker.auth.GoogleOidcTokenVerifier;
 import com.daniele.expensetracker.auth.GoogleOidcTokenVerifier.GoogleUserIdentity;
 import com.daniele.expensetracker.auth.JwtTokenService;
+import com.daniele.expensetracker.auth.LoginAttemptLimiter;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
         "auth.jwt-secret=test-only-jwt-signing-secret-at-least-32-chars",
         "auth.allowed-email=daniele@example.com",
         "auth.access-passphrase=my-secret-passphrase",
-        "auth.mcp-token=test-mcp-token"
+        "auth.mcp-token=test-mcp-token",
+        "auth.login-max-failures=3"
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -47,6 +51,14 @@ class AuthIntegrationTest {
     @Autowired
     private JwtTokenService jwtTokenService;
 
+    @Autowired
+    private LoginAttemptLimiter loginAttemptLimiter;
+
+    @BeforeEach
+    void resetLoginLimiter() {
+        loginAttemptLimiter.reset();
+    }
+
     @MockitoBean
     private GoogleOidcTokenVerifier googleOidcTokenVerifier;
 
@@ -58,6 +70,8 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Autenticazione richiesta"));
         mockMvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        // La documentazione Swagger è spenta di default (in produzione non è pubblica)
+        mockMvc.perform(get("/api-docs")).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/auth/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authRequired").value(true))
@@ -121,5 +135,21 @@ class AuthIntegrationTest {
                         .header(HttpHeaders.ACCEPT, "application/json, text/event-stream")
                         .contentType(MediaType.APPLICATION_JSON).content(MCP_INITIALIZE))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Troppe passphrase sbagliate bloccano il login con 429, anche con la passphrase giusta")
+    void shouldBlockLoginAfterTooManyFailures() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"passphrase\": \"wrong\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"passphrase\": \"my-secret-passphrase\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
     }
 }

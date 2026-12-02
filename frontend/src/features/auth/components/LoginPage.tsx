@@ -6,17 +6,15 @@ import { useFormValidity } from '../../../shared/hooks/useFormValidity';
 import { useTheme } from '../../../theme/ThemeContext';
 
 export function LoginPage() {
-  const { loginWithPassphrase, loginWithGoogleToken, authError, clearAuthError } = useAuth();
+  const { loginWithPassphrase, authError, clearAuthError } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
-  const [authMode, setAuthMode] = useState<'passphrase' | 'oidc'>('passphrase');
   const [passphrase, setPassphrase] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [googleIdToken, setGoogleIdToken] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const formRef = useFormValidity<HTMLFormElement>(authMode);
+  const formRef = useFormValidity<HTMLFormElement>();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -25,11 +23,7 @@ export function LoginPage() {
     setSubmitting(true);
 
     try {
-      if (authMode === 'passphrase') {
-        await loginWithPassphrase(passphrase.trim());
-      } else {
-        await loginWithGoogleToken(googleIdToken.trim());
-      }
+      await loginWithPassphrase(passphrase.trim());
     } catch (err) {
       setLocalError(
         err instanceof ApiError
@@ -76,92 +70,34 @@ export function LoginPage() {
           }}
         />
 
-        {/* Tab Scelta Metodo */}
-        <div
-          role="tablist"
-          aria-label="Metodo di autenticazione"
-          style={{
-            display: 'flex',
-            gap: '0.25rem',
-            background: 'var(--bg-surface-subtle)',
-            padding: '0.25rem',
-            borderRadius: 'var(--radius-md)',
-          }}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'passphrase'}
-            className={`btn btn-sm ${
-              authMode === 'passphrase' ? 'btn-primary' : 'btn-ghost'
-            }`}
-            style={{ flex: 1 }}
-            onClick={() => setAuthMode('passphrase')}
-          >
-            Passphrase
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={authMode === 'oidc'}
-            className={`btn btn-sm ${authMode === 'oidc' ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ flex: 1 }}
-            onClick={() => setAuthMode('oidc')}
-          >
-            Google OIDC
-          </button>
-        </div>
-
         <form ref={formRef} className="form-stack" onSubmit={handleSubmit}>
-          {authMode === 'passphrase' ? (
-            <div className="field-group">
-              <label htmlFor="current-password" className="field-label">
-                Passphrase personale
-              </label>
-              <div className="input-with-action">
-                <input
-                  id="current-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="input-control"
-                  autoComplete="current-password"
-                  enterKeyHint="done"
-                  placeholder="Inserisci la passphrase"
-                  required
-                  value={passphrase}
-                  onChange={(e) => setPassphrase(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Nascondi' : 'Mostra'}
-                >
-                  {showPassword ? '🙈' : '👁️'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="field-group">
-              <label htmlFor="google-oidc-token" className="field-label">
-                Google OIDC Token (JWT)
-              </label>
+          <div className="field-group">
+            <label htmlFor="current-password" className="field-label">
+              Passphrase personale
+            </label>
+            <div className="input-with-action">
               <input
-                id="google-oidc-token"
-                name="idToken"
-                type="text"
-                className="input-control font-mono"
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
+                id="current-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                className="input-control"
+                autoComplete="current-password"
                 enterKeyHint="done"
-                placeholder="eyJhbGciOiJSUzI1NiIs..."
+                placeholder="Inserisci la passphrase"
                 required
-                value={googleIdToken}
-                onChange={(e) => setGoogleIdToken(e.target.value)}
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
               />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Nascondi' : 'Mostra'}
+              >
+                {showPassword ? '🙈' : '👁️'}
+              </button>
             </div>
-          )}
+          </div>
 
           <button
             type="submit"
