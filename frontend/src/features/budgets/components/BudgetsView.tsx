@@ -107,8 +107,8 @@ export function BudgetsView({ categories }: BudgetsViewProps) {
               <AddBudgetForm
                 categories={freeCategories}
                 saving={saving}
-                onSave={async (code, amount) => {
-                  const ok = await saveBudget(code, amount);
+                onSave={async (code, amount, shared) => {
+                  const ok = await saveBudget(code, amount, shared);
                   if (ok) setShowAddForm(false);
                   return ok;
                 }}
@@ -124,8 +124,8 @@ export function BudgetsView({ categories }: BudgetsViewProps) {
                       budget={budget}
                       saving={saving}
                       onCancel={() => setEditingCode(null)}
-                      onSave={async (amount) => {
-                        if (await saveBudget(budget.categoryCode, amount)) setEditingCode(null);
+                      onSave={async (amount, shared) => {
+                        if (await saveBudget(budget.categoryCode, amount, shared)) setEditingCode(null);
                       }}
                       onDelete={async () => {
                         if (await deleteBudget(budget.categoryCode)) setEditingCode(null);
@@ -141,9 +141,11 @@ export function BudgetsView({ categories }: BudgetsViewProps) {
                       <BudgetMeter
                         label={budget.categoryDisplayName}
                         spent={budget.spentAmount}
-                        limit={budget.monthlyAmount}
+                        limit={budget.limitAmount}
                         percent={budget.percentUsed}
                         status={budget.status}
+                        shared={budget.shared}
+                        sharedTotal={budget.monthlyAmount}
                       />
                     </button>
                   )}
@@ -161,22 +163,24 @@ export function BudgetsView({ categories }: BudgetsViewProps) {
 interface AddBudgetFormProps {
   categories: CategoryMetadata[];
   saving: boolean;
-  onSave: (code: string, amount: number) => Promise<boolean>;
+  onSave: (code: string, amount: number, shared: boolean) => Promise<boolean>;
   onCancel?: () => void;
 }
 
 function AddBudgetForm({ categories, saving, onSave, onCancel }: AddBudgetFormProps) {
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
+  const [shared, setShared] = useState(false);
   const selected = code || categories[0]?.code || '';
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const value = Number(amount);
     if (!selected || !Number.isFinite(value) || value <= 0) return;
-    if (await onSave(selected, value)) {
+    if (await onSave(selected, value, shared)) {
       setCode('');
       setAmount('');
+      setShared(false);
     }
   };
 
@@ -201,9 +205,10 @@ function AddBudgetForm({ categories, saving, onSave, onCancel }: AddBudgetFormPr
           ))}
         </select>
       </div>
+      <SharedCheckbox id="budget-shared" checked={shared} onChange={setShared} />
       <div className="field-group">
         <label htmlFor="budget-amount" className="field-label">
-          Budget mensile (€)
+          {shared ? 'Budget mensile totale di casa (€)' : 'Budget mensile (€)'}
         </label>
         <input
           id="budget-amount"
@@ -217,6 +222,9 @@ function AddBudgetForm({ categories, saving, onSave, onCancel }: AddBudgetFormPr
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
+        {shared && Number(amount) > 0 && (
+          <p className="field-hint">La tua quota: {formatCurrency(Number(amount) / 2)} al mese</p>
+        )}
       </div>
       <div className="form-actions">
         {onCancel && (
@@ -235,13 +243,14 @@ function AddBudgetForm({ categories, saving, onSave, onCancel }: AddBudgetFormPr
 interface EditBudgetRowProps {
   budget: BudgetStatus;
   saving: boolean;
-  onSave: (amount: number) => Promise<void>;
+  onSave: (amount: number, shared: boolean) => Promise<void>;
   onDelete: () => Promise<void>;
   onCancel: () => void;
 }
 
 function EditBudgetRow({ budget, saving, onSave, onDelete, onCancel }: EditBudgetRowProps) {
   const [amount, setAmount] = useState(String(budget.monthlyAmount));
+  const [shared, setShared] = useState(budget.shared);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inputId = `budget-edit-${budget.categoryCode}`;
 
@@ -251,7 +260,7 @@ function EditBudgetRow({ budget, saving, onSave, onDelete, onCancel }: EditBudge
       onSubmit={(e) => {
         e.preventDefault();
         const value = Number(amount);
-        if (Number.isFinite(value) && value > 0) void onSave(value);
+        if (Number.isFinite(value) && value > 0) void onSave(value, shared);
       }}
     >
       <div className="field-group">
@@ -270,7 +279,11 @@ function EditBudgetRow({ budget, saving, onSave, onDelete, onCancel }: EditBudge
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
+        {shared && Number(amount) > 0 && (
+          <p className="field-hint">Totale di casa · la tua quota è {formatCurrency(Number(amount) / 2)}</p>
+        )}
       </div>
+      <SharedCheckbox id={`${inputId}-shared`} checked={shared} onChange={setShared} />
       <div className="form-actions">
         <button
           type="button"
@@ -288,5 +301,22 @@ function EditBudgetRow({ budget, saving, onSave, onDelete, onCancel }: EditBudge
         </button>
       </div>
     </form>
+  );
+}
+
+function SharedCheckbox({
+  id,
+  checked,
+  onChange,
+}: {
+  id: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label htmlFor={id} className="checkbox-card">
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>Condiviso (importo totale di casa)</span>
+    </label>
   );
 }

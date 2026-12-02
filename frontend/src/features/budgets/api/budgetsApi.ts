@@ -10,10 +10,10 @@ export const budgetsApi = {
     return httpRequest<BudgetOverview>(`${BUDGETS_BASE}?${query.toString()}`);
   },
 
-  saveBudget(categoryCode: string, monthlyAmount: number): Promise<BudgetStatus> {
+  saveBudget(categoryCode: string, monthlyAmount: number, shared: boolean): Promise<BudgetStatus> {
     return httpRequest<BudgetStatus>(`${BUDGETS_BASE}/${encodeURIComponent(categoryCode)}`, {
       method: 'PUT',
-      body: JSON.stringify({ monthlyAmount }),
+      body: JSON.stringify({ monthlyAmount, shared }),
     });
   },
 

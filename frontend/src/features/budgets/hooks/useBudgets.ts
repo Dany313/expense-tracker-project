@@ -70,8 +70,8 @@ export function useBudgets(month: string) {
     error,
     clearError: () => setError(null),
     reload,
-    saveBudget: (code: string, amount: number) =>
-      mutate(() => budgetsApi.saveBudget(code, amount), 'Errore nel salvataggio del budget.'),
+    saveBudget: (code: string, amount: number, shared: boolean) =>
+      mutate(() => budgetsApi.saveBudget(code, amount, shared), 'Errore nel salvataggio del budget.'),
     deleteBudget: (code: string) =>
       mutate(() => budgetsApi.deleteBudget(code), 'Errore nella rimozione del budget.'),
   };

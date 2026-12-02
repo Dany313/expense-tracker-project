@@ -363,6 +363,31 @@
     font-weight: 600;
   }
 
+  /* Banner di stato (errori / conferme) */
+  .status-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .status-banner-error {
+    background: var(--color-danger-soft);
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  .status-banner-success {
+    background: var(--color-success-soft);
+    border-color: var(--color-success);
+    color: var(--color-success);
+  }
+
   /* Badges */
   .badge {
     display: inline-flex;
@@ -682,6 +707,10 @@
     color: var(--text-muted);
   }
 
+  .text-xs {
+    font-size: 0.75rem;
+  }
+
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -847,6 +876,10 @@
     font-weight: 600;
   }
 
+  .budget-meter-label .badge {
+    margin-left: var(--space-2);
+  }
+
   .budget-meter-amounts {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -913,7 +946,8 @@
       align-items: end;
     }
 
-    .inline-form .form-actions {
+    .inline-form .form-actions,
+    .inline-form .status-banner {
       grid-column: 1 / -1;
     }
 

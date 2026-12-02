@@ -7,6 +7,9 @@ interface BudgetMeterProps {
   limit: number;
   percent: number;
   status: BudgetHealth;
+  /** Budget condiviso: mostra il badge e, se il limite è la propria metà, il totale di casa. */
+  shared?: boolean;
+  sharedTotal?: number;
 }
 
 const STATUS_TEXT: Record<BudgetHealth, string> = {
@@ -16,12 +19,15 @@ const STATUS_TEXT: Record<BudgetHealth, string> = {
 };
 
 /** Riga compatta "categoria · speso di limite" con barra colorata per stato. */
-export function BudgetMeter({ label, spent, limit, percent, status }: BudgetMeterProps) {
+export function BudgetMeter({ label, spent, limit, percent, status, shared, sharedTotal }: BudgetMeterProps) {
   const remaining = limit - spent;
   return (
     <div className="budget-meter">
       <div className="budget-meter-head">
-        <span className="budget-meter-label">{label}</span>
+        <span className="budget-meter-label">
+          {label}
+          {shared && <span className="badge badge-shared">condiviso</span>}
+        </span>
         <span className="budget-meter-amounts">
           <strong>{formatCurrency(spent)}</strong>
           <span className="text-muted"> / {formatCurrency(limit)}</span>
@@ -41,7 +47,13 @@ export function BudgetMeter({ label, spent, limit, percent, status }: BudgetMete
         {remaining >= 0
           ? `Restano ${formatCurrency(remaining)}`
           : `Superato di ${formatCurrency(-remaining)}`}
-        <span className="text-muted"> · {percent}%</span>
+        <span className="text-muted">
+          {' '}
+          · {percent}%
+          {shared && sharedTotal !== undefined && sharedTotal !== limit
+            ? ` · ${formatCurrency(sharedTotal)} in totale`
+            : ''}
+        </span>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import com.daniele.expensetracker.dto.CategoryMetadataResponse;
 import com.daniele.expensetracker.dto.CategoryRequest;
 import com.daniele.expensetracker.exception.ResourceNotFoundException;
 import com.daniele.expensetracker.repository.CategoryRepository;
+import com.daniele.expensetracker.repository.ExpenseRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,9 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final ExpenseRepository expenseRepository;
 
-    public CategoryServiceImpl(CategoryRepository categoryRepository) {
+    public CategoryServiceImpl(CategoryRepository categoryRepository, ExpenseRepository expenseRepository) {
         this.categoryRepository = categoryRepository;
+        this.expenseRepository = expenseRepository;
     }
 
     @Override
@@ -77,6 +80,14 @@ public class CategoryServiceImpl implements CategoryService {
     public void deleteCategory(String code) {
         Category category = categoryRepository.findByCodeIgnoreCase(code.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Categoria non trovata con codice: " + code));
+        // Le spese referenziano la categoria (FK): senza questo controllo il DB rifiuterebbe
+        // l'eliminazione con un errore generico. Il budget associato viene rimosso in cascata.
+        long usage = expenseRepository.countByCategoryIgnoreCase(category.getCode());
+        if (usage > 0) {
+            throw new IllegalArgumentException("La categoria \"" + category.getDisplayName()
+                    + "\" è usata da " + usage + (usage == 1 ? " spesa" : " spese")
+                    + ": spostale in un'altra categoria prima di eliminarla");
+        }
         categoryRepository.delete(category);
     }
 

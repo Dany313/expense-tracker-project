@@ -48,12 +48,12 @@ public class BudgetServiceImpl implements BudgetService {
                 .collect(Collectors.toMap(Category::getCode, Category::getDisplayName, (a, b) -> a));
 
         List<BudgetStatusResponse> statuses = budgetRepository.findAll().stream()
-                .map(budget -> toStatus(budget, displayNames, spentByCategory))
+                .map(budget -> toStatus(budget, displayNames, spentByCategory, splitShared))
                 .sorted(Comparator.comparingInt(BudgetStatusResponse::percentUsed).reversed()
                         .thenComparing(BudgetStatusResponse::categoryDisplayName))
                 .toList();
 
-        BigDecimal totalBudget = sum(statuses, BudgetStatusResponse::monthlyAmount);
+        BigDecimal totalBudget = sum(statuses, BudgetStatusResponse::limitAmount);
         BigDecimal totalSpent = sum(statuses, BudgetStatusResponse::spentAmount);
         return new BudgetOverviewResponse(
                 target,
@@ -73,12 +73,16 @@ public class BudgetServiceImpl implements BudgetService {
         CategoryBudget budget = budgetRepository.findByCategoryCodeIgnoreCase(category.getCode())
                 .orElseGet(() -> new CategoryBudget(category.getCode(), amount));
         budget.setMonthlyAmount(amount);
+        if (request.shared() != null) {
+            budget.setShared(request.shared());
+        }
         CategoryBudget saved = budgetRepository.save(budget);
 
         return toStatus(
                 saved,
                 Map.of(category.getCode(), category.getDisplayName()),
-                spentByCategory(YearMonth.now(), false)
+                spentByCategory(YearMonth.now(), false),
+                false
         );
     }
 
@@ -109,10 +113,16 @@ public class BudgetServiceImpl implements BudgetService {
     static BudgetStatusResponse toStatus(
             CategoryBudget budget,
             Map<String, String> displayNames,
-            Map<String, BigDecimal> spentByCategory
+            Map<String, BigDecimal> spentByCategory,
+            boolean splitShared
     ) {
         String code = budget.getCategoryCode();
-        BigDecimal limit = budget.getMonthlyAmount();
+        BigDecimal amount = budget.getMonthlyAmount();
+        // Budget condiviso nella vista "mia quota": il limite è la metà del totale di casa.
+        // Lo speso segue già la stessa vista (spese condivise dimezzate con splitShared).
+        BigDecimal limit = budget.isShared() && splitShared
+                ? amount.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP)
+                : amount;
         BigDecimal spent = spentByCategory.getOrDefault(code, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         int percent = spent.multiply(BigDecimal.valueOf(100))
                 .divide(limit, 0, RoundingMode.HALF_UP)
@@ -124,6 +134,8 @@ public class BudgetServiceImpl implements BudgetService {
         return new BudgetStatusResponse(
                 code,
                 displayNames.getOrDefault(code, code),
+                amount,
+                budget.isShared(),
                 limit,
                 spent,
                 limit.subtract(spent),

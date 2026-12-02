@@ -361,6 +361,26 @@ class ExpenseTrackerIntegrationTest {
                         .content("{\"monthlyAmount\": 10}"))
                 .andExpect(status().isNotFound());
 
+        // Budget condiviso: 300 di totale, nella vista quota 50% il limite diventa 150
+        mockMvc.perform(put("/api/v1/expenses/budgets/SVAGO")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyAmount\": 300, \"shared\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shared").value(true));
+        mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11"))
+                .andExpect(jsonPath("$.budgets[0].limitAmount").value(300.00))
+                .andExpect(jsonPath("$.budgets[0].spentAmount").value(110.00));
+        mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11").param("splitShared", "true"))
+                .andExpect(jsonPath("$.budgets[0].monthlyAmount").value(300.00))
+                .andExpect(jsonPath("$.budgets[0].limitAmount").value(150.00))
+                .andExpect(jsonPath("$.budgets[0].spentAmount").value(80.00))
+                .andExpect(jsonPath("$.totalBudget").value(150.00));
+
+        // Una categoria usata da spese non si può eliminare (400 leggibile, non 500)
+        mockMvc.perform(delete("/api/v1/expenses/categories/SVAGO"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("usata da 3 spese")));
+
         mockMvc.perform(delete("/api/v1/expenses/budgets/SVAGO")).andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/v1/expenses/budgets/SVAGO")).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/expenses/budgets").param("month", "2026-11"))

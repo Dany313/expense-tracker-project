@@ -9,6 +9,7 @@ import java.util.List;
 public record BudgetOverviewResponse(
         @Schema(description = "Mese di riferimento (YYYY-MM)", example = "2026-12")
         YearMonth month,
+        @Schema(description = "Somma dei limiti effettivi (limitAmount)")
         BigDecimal totalBudget,
         @Schema(description = "Speso nel mese nelle sole categorie con budget")
         BigDecimal totalSpent,

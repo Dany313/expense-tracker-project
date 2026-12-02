@@ -86,7 +86,7 @@ export const expensesApi = {
     });
   },
 
-  async updateCategory(code: string, payload: { displayName?: string; synonyms?: string }): Promise<CategoryMetadata> {
+  async updateCategory(code: string, payload: { code: string; displayName: string; synonyms?: string }): Promise<CategoryMetadata> {
     return httpRequest<CategoryMetadata>(`${API_BASE}/categories/${encodeURIComponent(code)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),

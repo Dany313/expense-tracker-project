@@ -7,7 +7,11 @@ import java.math.BigDecimal;
 public record BudgetStatusResponse(
         String categoryCode,
         String categoryDisplayName,
+        @Schema(description = "Importo impostato (per i budget condivisi è il totale di casa)")
         BigDecimal monthlyAmount,
+        boolean shared,
+        @Schema(description = "Limite usato nel confronto: metà dell'importo se il budget è condiviso e splitShared=true")
+        BigDecimal limitAmount,
         BigDecimal spentAmount,
         @Schema(description = "Budget residuo: negativo se sforato")
         BigDecimal remainingAmount,

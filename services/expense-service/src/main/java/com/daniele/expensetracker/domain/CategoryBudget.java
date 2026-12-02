@@ -26,6 +26,10 @@ public class CategoryBudget {
     @Column(name = "monthly_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal monthlyAmount;
 
+    /** Se true, monthlyAmount è il totale di casa e la propria quota è la metà. */
+    @Column(name = "is_shared", nullable = false)
+    private boolean shared;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -36,8 +40,13 @@ public class CategoryBudget {
     }
 
     public CategoryBudget(String categoryCode, BigDecimal monthlyAmount) {
+        this(categoryCode, monthlyAmount, false);
+    }
+
+    public CategoryBudget(String categoryCode, BigDecimal monthlyAmount, boolean shared) {
         this.categoryCode = categoryCode;
         this.monthlyAmount = monthlyAmount;
+        this.shared = shared;
     }
 
     @PrePersist
@@ -71,6 +80,14 @@ public class CategoryBudget {
 
     public void setMonthlyAmount(BigDecimal monthlyAmount) {
         this.monthlyAmount = monthlyAmount;
+    }
+
+    public boolean isShared() {
+        return shared;
+    }
+
+    public void setShared(boolean shared) {
+        this.shared = shared;
     }
 
     public Instant getCreatedAt() {

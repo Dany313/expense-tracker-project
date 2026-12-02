@@ -99,9 +99,11 @@ export function DashboardView({
                 key={b.categoryCode}
                 label={b.categoryDisplayName}
                 spent={b.spentAmount}
-                limit={b.monthlyAmount}
+                limit={b.limitAmount}
                 percent={b.percentUsed}
                 status={b.status}
+                shared={b.shared}
+                sharedTotal={b.monthlyAmount}
               />
             ))}
           </div>

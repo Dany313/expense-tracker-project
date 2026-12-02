@@ -36,6 +36,12 @@ export function useExpenses(enabled: boolean) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Ricaricabile dopo modifiche dalla sezione Categorie: tutte le viste usano questo elenco.
+  const reloadCategories = useCallback(async () => {
+    const list = await expensesApi.getCategories();
+    setCategories(list);
+  }, []);
+
   useEffect(() => {
     if (!enabled) return;
     expensesApi
@@ -170,6 +176,7 @@ export function useExpenses(enabled: boolean) {
       setSuccessMessage(null);
     },
     refreshData,
+    reloadCategories,
     createExpense,
     replaceExpense,
     deleteExpense,

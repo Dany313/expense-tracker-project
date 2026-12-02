@@ -4,6 +4,7 @@ import { AppLayout, type AppSection } from './core/layout/AppLayout';
 import { MonthlyAnalyticsView } from './features/analytics/components/MonthlyAnalyticsView';
 import { AiAssistantView } from './features/assistant/components/AiAssistantView';
 import { BudgetsView } from './features/budgets/components/BudgetsView';
+import { CategoriesView } from './features/categories/components/CategoriesView';
 import { LoginPage } from './features/auth/components/LoginPage';
 import { DashboardView } from './features/dashboard/components/DashboardView';
 import { CreateExpenseView } from './features/expenses/components/CreateExpenseView';
@@ -30,6 +31,7 @@ export function App() {
     successMessage,
     clearMessages,
     refreshData,
+    reloadCategories,
     createExpense,
     replaceExpense,
     deleteExpense,
@@ -83,6 +85,10 @@ export function App() {
       )}
 
       {activeSection === 'budgets' && <BudgetsView categories={categories} />}
+
+      {activeSection === 'categories' && (
+        <CategoriesView categories={categories} onCategoriesChanged={reloadCategories} />
+      )}
 
       {activeSection === 'monthly' && (
         <MonthlyAnalyticsView categories={categories} />

@@ -31,9 +31,10 @@ Microservizio principale che gestisce la persistenza delle spese su **PostgreSQL
 - `DELETE /api/v1/expenses/{id}` — Eliminazione spesa
 - `GET /api/v1/expenses/summary` — Riepilogo statistico (totale, media, aggregazioni per categoria e negozio)
 - `GET /api/v1/expenses/budgets?month=YYYY-MM&splitShared=true|false` — Budget mensili per categoria con speso, residuo e stato (`OK`, `WARNING` ≥ 80%, `OVER` ≥ 100%)
-- `PUT /api/v1/expenses/budgets/{categoryCode}` — Imposta o modifica il budget mensile di una categoria (`{"monthlyAmount": 300}`)
+- `PUT /api/v1/expenses/budgets/{categoryCode}` — Imposta o modifica il budget mensile di una categoria (`{"monthlyAmount": 440, "shared": true}`). Un budget **condiviso** indica il totale di casa: con `splitShared=true` il limite effettivo (`limitAmount`) è la metà, mentre i budget personali restano invariati. Le spese condivise contano al 50% nella vista quota, quelle personali sempre per intero
 - `DELETE /api/v1/expenses/budgets/{categoryCode}` — Rimuove il budget di una categoria
 - `GET /api/v1/expenses/categories` e `GET /api/v1/expenses/payment-methods`
+- `POST` / `PUT /api/v1/expenses/categories/{code}` / `DELETE` — Gestione categorie (sezione ⚙ → Categorie nel frontend). L'eliminazione restituisce `400` se la categoria è ancora usata da spese
 
 ### Tool MCP esposti (`expense-tracker-mcp-server`, endpoint `/sse`)
 - `create_expense`, `get_expense_by_id`, `search_expenses`, `update_expense`, `delete_expense`, `get_expense_summary`, `list_expense_metadata`

@@ -153,4 +153,60 @@ class BudgetServiceTest {
         assertThatThrownBy(() -> budgetService.deleteBudget("SVAGO"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("Budget condiviso: limite pieno nella vista totale, metà nella vista quota 50%")
+    void sharedBudgetHalvesLimitOnlyInSplitView() {
+        YearMonth month = YearMonth.of(2026, 11);
+        when(categoryRepository.findAll()).thenReturn(List.of(SPESA));
+        when(budgetRepository.findAll()).thenReturn(List.of(
+                new CategoryBudget("SPESA_ALIMENTARE_E_CASA", new BigDecimal("440.00"), true)));
+        when(expenseService.getSummary(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), false))
+                .thenReturn(summaryWith(Map.of("SPESA_ALIMENTARE_E_CASA", new BigDecimal("300.00"))));
+        when(expenseService.getSummary(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), true))
+                .thenReturn(summaryWith(Map.of("SPESA_ALIMENTARE_E_CASA", new BigDecimal("150.00"))));
+
+        BudgetStatusResponse total = budgetService.getOverview(month, false).budgets().get(0);
+        assertThat(total.shared()).isTrue();
+        assertThat(total.monthlyAmount()).isEqualByComparingTo("440.00");
+        assertThat(total.limitAmount()).isEqualByComparingTo("440.00");
+        assertThat(total.percentUsed()).isEqualTo(68);
+
+        BudgetOverviewResponse split = budgetService.getOverview(month, true);
+        BudgetStatusResponse mine = split.budgets().get(0);
+        assertThat(mine.monthlyAmount()).isEqualByComparingTo("440.00");
+        assertThat(mine.limitAmount()).isEqualByComparingTo("220.00");
+        assertThat(mine.remainingAmount()).isEqualByComparingTo("70.00");
+        assertThat(mine.percentUsed()).isEqualTo(68);
+        assertThat(split.totalBudget()).isEqualByComparingTo("220.00");
+    }
+
+    @Test
+    @DisplayName("Budget personale: il limite non cambia con la vista quota 50%")
+    void personalBudgetKeepsLimitInSplitView() {
+        when(categoryRepository.findAll()).thenReturn(List.of(SVAGO));
+        when(budgetRepository.findAll()).thenReturn(List.of(new CategoryBudget("SVAGO", new BigDecimal("100.00"))));
+        when(expenseService.getSummary(any(), any(), eq(true)))
+                .thenReturn(summaryWith(Map.of("SVAGO", new BigDecimal("40.00"))));
+
+        BudgetStatusResponse status = budgetService.getOverview(YearMonth.of(2026, 11), true).budgets().get(0);
+        assertThat(status.shared()).isFalse();
+        assertThat(status.limitAmount()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    @DisplayName("upsertBudget mantiene il flag condiviso se la richiesta non lo specifica")
+    void upsertKeepsSharedFlagWhenOmitted() {
+        CategoryBudget existing = new CategoryBudget("SPESA_ALIMENTARE_E_CASA", new BigDecimal("400.00"), true);
+        when(categoryRepository.findByCodeIgnoreCase("SPESA_ALIMENTARE_E_CASA")).thenReturn(Optional.of(SPESA));
+        when(budgetRepository.findByCategoryCodeIgnoreCase("SPESA_ALIMENTARE_E_CASA")).thenReturn(Optional.of(existing));
+        when(budgetRepository.save(existing)).thenReturn(existing);
+        when(expenseService.getSummary(any(), any(), anyBoolean())).thenReturn(summaryWith(Map.of()));
+
+        budgetService.upsertBudget("SPESA_ALIMENTARE_E_CASA", new BudgetRequest(new BigDecimal("440")));
+        assertThat(existing.isShared()).isTrue();
+
+        budgetService.upsertBudget("SPESA_ALIMENTARE_E_CASA", new BudgetRequest(new BigDecimal("440"), false));
+        assertThat(existing.isShared()).isFalse();
+    }
 }

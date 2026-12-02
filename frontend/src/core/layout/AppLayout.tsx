@@ -3,7 +3,7 @@ import { useAuth } from '../auth/useAuth';
 import { useSplitShared } from '../context/SplitSharedContext';
 import { useTheme } from '../../theme/ThemeContext';
 
-export type AppSection = 'dashboard' | 'archive' | 'budgets' | 'monthly' | 'create' | 'assistant';
+export type AppSection = 'dashboard' | 'archive' | 'budgets' | 'monthly' | 'create' | 'assistant' | 'categories';
 
 interface AppLayoutProps {
   activeSection: AppSection;
@@ -108,6 +108,17 @@ export function AppLayout({
                   </span>
                   <input type="checkbox" checked={splitShared} onChange={toggleSplitShared} />
                 </label>
+                <button
+                  type="button"
+                  className="settings-menu-item"
+                  aria-current={activeSection === 'categories' ? 'page' : undefined}
+                  onClick={() => {
+                    onSelectSection('categories');
+                    closeMenu();
+                  }}
+                >
+                  🏷️ Gestisci categorie
+                </button>
                 <button
                   type="button"
                   className="settings-menu-item"

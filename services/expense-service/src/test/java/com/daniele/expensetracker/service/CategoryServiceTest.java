@@ -11,6 +11,7 @@ import com.daniele.expensetracker.dto.CategoryMetadataResponse;
 import com.daniele.expensetracker.dto.CategoryRequest;
 import com.daniele.expensetracker.exception.ResourceNotFoundException;
 import com.daniele.expensetracker.repository.CategoryRepository;
+import com.daniele.expensetracker.repository.ExpenseRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,11 +28,14 @@ class CategoryServiceTest {
     @Mock
     private CategoryRepository categoryRepository;
 
+    @Mock
+    private ExpenseRepository expenseRepository;
+
     private CategoryServiceImpl categoryService;
 
     @BeforeEach
     void setUp() {
-        categoryService = new CategoryServiceImpl(categoryRepository);
+        categoryService = new CategoryServiceImpl(categoryRepository, expenseRepository);
     }
 
     @Test
@@ -98,5 +102,30 @@ class CategoryServiceTest {
         categoryService.deleteCategory("TEST");
 
         verify(categoryRepository).delete(cat);
+    }
+
+    @Test
+    @DisplayName("deleteCategory rifiuta una categoria ancora usata da spese")
+    void shouldRefuseDeletingCategoryInUse() {
+        Category svago = new Category(UUID.randomUUID(), "SVAGO", "Svago", null);
+        when(categoryRepository.findByCodeIgnoreCase("SVAGO")).thenReturn(Optional.of(svago));
+        when(expenseRepository.countByCategoryIgnoreCase("SVAGO")).thenReturn(3L);
+
+        assertThatThrownBy(() -> categoryService.deleteCategory("SVAGO"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("usata da 3 spese");
+        org.mockito.Mockito.verify(categoryRepository, org.mockito.Mockito.never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("deleteCategory elimina una categoria non usata")
+    void shouldDeleteUnusedCategory() {
+        Category animali = new Category(UUID.randomUUID(), "ANIMALI", "Animali", null);
+        when(categoryRepository.findByCodeIgnoreCase("ANIMALI")).thenReturn(Optional.of(animali));
+        when(expenseRepository.countByCategoryIgnoreCase("ANIMALI")).thenReturn(0L);
+
+        categoryService.deleteCategory("ANIMALI");
+
+        verify(categoryRepository).delete(animali);
     }
 }
