@@ -136,7 +136,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 7. Gestione Sicura dei Segreti Kubernetes (Zero Secrets in Git)
 
-Per evitare di caricare password e chiavi API (Neon, CloudAMQP, Gemini, Telegram) sul repository pubblico GitHub, il `Secret` Kubernetes è stato iniettato **direttamente nel cluster k3s tramite tunnel SSH** e poi rimosso dai file tracciati da Git:
+Per evitare di caricare password e chiavi (Neon, segreto JWT, passphrase, chiave MCP) sul repository pubblico GitHub, il `Secret` Kubernetes è stato iniettato **direttamente nel cluster k3s tramite tunnel SSH** e poi rimosso dai file tracciati da Git:
 
 ```bash
 cat k8s/base/config-and-secrets.yaml | ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31 "sudo k3s kubectl apply -f -"
@@ -150,7 +150,7 @@ rm -f k8s/base/config-and-secrets.yaml
 
 ## 8. Pipeline CI/CD Multi-Architettura e GitHub Container Registry
 
-Nei 4 `Dockerfile` dei microservizi è stata applicata un'ottimizzazione fondamentale per il build multi-architettura:
+Nel `Dockerfile` del backend ([`backend/Dockerfile`](../backend/Dockerfile)) è stata applicata un'ottimizzazione fondamentale per il build multi-architettura:
 
 ```dockerfile
 FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-noble AS builder
@@ -172,15 +172,13 @@ cat k8s/argocd-application.yaml | ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.
   * Crea la risorsa `Application` di ArgoCD ([`k8s/argocd-application.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/argocd-application.yaml)).
   * Da questo istante, ArgoCD monitora costantemente il repository `https://github.com/Dany313/expense-tracker-project.git` (percorso `k8s/base`) con `selfHeal: true` e `prune: true`: qualsiasi modifica committata su GitHub viene applicata automaticamente sul cluster.
 
-### 9.2 Ottimizzazione Strategia di Deploy (`Recreate`) e Probe di Avvio
-Durante il primo avvio simultaneo di tutti i 4 microservizi su 1 sola OCPU:
-1. L'avvio simultaneo di 4 JVM Spring Boot 4 / Java 25 richiede circa **60-90 secondi** di CPU.
-2. Con la strategia predefinita `RollingUpdate`, durante un aggiornamento Kubernetes avvia 4 nuovi pod mentre tiene ancora accesi i 4 vecchi pod (8 JVM contemporanee su 1 OCPU), rallentando la CPU e facendo scattare la `livenessProbe` prima della fine del boot.
+### 9.2 Strategia di Deploy (`Recreate`) e Probe di Avvio
+Su 1 sola OCPU l'avvio di una JVM Spring Boot richiede circa 30 secondi di CPU. Con la strategia predefinita `RollingUpdate`, durante un aggiornamento Kubernetes avvierebbe il nuovo pod mentre il vecchio è ancora acceso, rallentando entrambi e facendo scattare la `livenessProbe` prima della fine del boot.
 
-Per risolvere definitivamente questo comportamento su macchine a 1 OCPU, nei 4 file Deployment ([`api-gateway.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/api-gateway.yaml), [`expense-service.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/expense-service.yaml), [`receipt-ocr-service.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/receipt-ocr-service.yaml), [`expense-agent-service.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/expense-agent-service.yaml)) sono stati configurati:
-* **`strategy: type: Recreate`**: termina sempre il vecchio pod prima di avviare il nuovo, garantendo che non ci siano mai più di 4 JVM attive contemporaneamente.
-* **`livenessProbe.initialDelaySeconds: 120`**: concede fino a 2 minuti di tempo al primo avvio a freddo prima di iniziare i controlli di riavvio.
-* **`limits.cpu: "1000m"`**: permette a ciascun microservizio di utilizzare il 100% della OCPU durante la fase di boot iniziale.
+Per questo nel Deployment [`k8s/base/backend.yaml`](../k8s/base/backend.yaml) sono configurati:
+* **`strategy: type: Recreate`**: termina sempre il vecchio pod prima di avviare il nuovo (pochi secondi di indisponibilità durante un rilascio, accettabili per un'app personale).
+* **`livenessProbe.initialDelaySeconds`** generoso: concede tempo al primo avvio a freddo prima di iniziare i controlli di riavvio.
+* **`limits.cpu: "1000m"`**: permette al backend di usare il 100% della OCPU durante il boot.
 
 E per forzare ArgoCD a sincronizzare immediatamente senza attendere i 3 minuti di polling standard:
 ```bash
@@ -203,13 +201,9 @@ ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31
 ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31 "sudo k3s kubectl get pods -n expense-tracker && sudo k3s kubectl get applications -n argocd"
 ```
 
-### Leggere i log in tempo reale di un microservizio
+### Leggere i log in tempo reale del backend
 ```bash
-# Log di expense-service
-ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31 "sudo k3s kubectl logs -f -n expense-tracker deployment/expense-service"
-
-# Log di api-gateway
-ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31 "sudo k3s kubectl logs -f -n expense-tracker deployment/api-gateway"
+ssh -i ~/.ssh/oracle_expense_vm.key ubuntu@84.8.253.31 "sudo k3s kubectl logs -f -n expense-tracker deployment/backend"
 ```
 
 ### Recuperare la password di admin della Web UI di ArgoCD
@@ -228,7 +222,7 @@ Poi apri nel browser **[https://localhost:8443](https://localhost:8443)** (utent
 
 ## 11. Esposizione HTTPS Gratuita (`84-8-253-31.sslip.io` + Traefik + Let's Encrypt)
 
-Per esporre gratuitamente in HTTPS l'`api-gateway` senza possedere ancora un dominio personalizzato:
+Per esporre gratuitamente in HTTPS il `backend` senza possedere ancora un dominio personalizzato:
 
 ### 11.1 Apertura porte 80 e 443 nel firewall interno Linux (`iptables`) della VM Oracle
 Le immagini Ubuntu di Oracle Cloud includono di fabbrica una regola `REJECT` finale in `/etc/iptables/rules.v4` che blocca tutto il traffico in ingresso tranne la porta `22` (SSH).
@@ -266,4 +260,4 @@ EOF
   * Istruisce l'Ingress Controller **Traefik** (integrato in k3s) a richiedere e rinnovare automaticamente un certificato TLS valido gratuito da **Let's Encrypt** salvandolo in un volume persistente da 128 MB (`/data/acme.json`).
 
 ### 11.3 Creazione della risorsa Kubernetes `Ingress` via GitOps
-Nel repository è stato aggiunto il file [`k8s/base/ingress.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/ingress.yaml), sincronizzato automaticamente da ArgoCD, che instrada il dominio gratuito `84-8-253-31.sslip.io` verso il servizio interno `api-gateway:8085`.
+Nel repository è stato aggiunto il file [`k8s/base/ingress.yaml`](file:///Users/daniele/Dev/expense-tracker-project/k8s/base/ingress.yaml), sincronizzato automaticamente da ArgoCD, che instrada il dominio gratuito `84-8-253-31.sslip.io` verso il servizio interno `backend:8080`.

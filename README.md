@@ -1,89 +1,72 @@
-# Expense Tracker Platform (Monorepo Java 25 LTS + Spring Boot 4.1 + Spring AI 2.0)
+# Expense Tracker
 
-Architettura **Monorepo Maven Multi-Module** per la gestione intelligente delle spese tramite microservizi **Spring Boot 4.1.1**, **PostgreSQL 17**, **Spring AI (Google GenAI / Gemini)** e **MCP (Model Context Protocol)**.
+Gestione delle spese personali e di casa: spese condivise al 50%, categorie, budget mensili (anche condivisi) e un server MCP per collegare assistenti AI esterni.
 
----
+- **Backend**: un'unica applicazione Java 25 + Spring Boot 4.1 (`backend/`), PostgreSQL con migrazioni Flyway
+- **Frontend**: React 19 + Vite 6 + TypeScript (`frontend/`)
+- **Produzione**: backend su K3s (VM Oracle Cloud) aggiornato da ArgoCD, database Neon, frontend su Vercel
 
-## Struttura del Monorepo
+## Struttura
 
 ```text
 expense-tracker-project/
-├── pom.xml                           # Parent & Aggregator POM (Java 25, Spring Boot 4.1.1, Spring AI 2.0.1)
-├── compose.yaml                      # Infrastruttura locale (PostgreSQL 17)
-└── services/
-    ├── expense-service/              # Microservizio principale CRUD spese su PostgreSQL (REST + MCP Server, porta 8080)
-    ├── receipt-ocr-service/          # Microservizio AI OCR scontrini tramite Vision AI (REST + MCP Server, porta 8081)
-    └── expense-agent-service/        # Microservizio Agente AI (Testo/Vocale -> Gemini + MCP Client -> expense-service, porta 8082)
+├── backend/              # API REST, login, server MCP (porta 8080)
+│   ├── pom.xml           # unico progetto Maven
+│   ├── mvnw              # Maven wrapper
+│   └── Dockerfile
+├── frontend/             # React (Vercel in produzione, Nginx in locale)
+├── k8s/                  # Manifest Kubernetes letti da ArgoCD (k8s/base)
+├── scripts/              # Seed del database e setup della VM
+├── docs/                 # Architettura, operazioni sulla VM, sviluppo locale
+└── docker-compose.yml    # Stack locale: postgres + backend + frontend
 ```
 
----
+## Backend (`backend/`)
 
-## 1. `services/expense-service` (Porta `8080`)
+Pacchetti principali in `com.daniele.expensetracker`:
 
-Microservizio principale che gestisce la persistenza delle spese su **PostgreSQL** con migrazioni **Flyway** (`V1__create_expenses_table.sql`).
+| Pacchetto | Cosa fa |
+| :--- | :--- |
+| `auth` | Login con passphrase o Google, emissione e verifica JWT, protezione di API e MCP |
+| `controller` / `service` / `repository` | Spese, categorie, budget |
+| `mcp` | Strumenti MCP per assistenti AI esterni |
+
+### Autenticazione
+- `POST /api/v1/auth/login` (`{"passphrase": "..."}`) e `POST /api/v1/auth/google` (`{"idToken": "..."}`) restituiscono un JWT.
+- Tutte le altre API richiedono `Authorization: Bearer <JWT>`. Pubblici solo `/api/v1/auth/**`, `/actuator/health` e la documentazione OpenAPI.
+- Il segreto di firma (`GATEWAY_JWT_SECRET`, min. 32 caratteri) non ha valori di default: senza, l'app non parte.
+- Il login Google è attivo solo se è configurato `GOOGLE_OIDC_CLIENT_ID`.
 
 ### API REST (`/api/v1/expenses`)
-- `POST /api/v1/expenses` — Crea una nuova spesa
-- `GET /api/v1/expenses` — Ricerca paginata e filtrata (`startDate`, `endDate`, `storeName`, `category`, `subcategory`, `paymentMethod`, `minAmount`, `maxAmount`, `recurring`)
-- `GET /api/v1/expenses/{id}` — Dettaglio spesa per `UUID`
-- `PUT /api/v1/expenses/{id}` — Sostituzione completa
-- `PATCH /api/v1/expenses/{id}` — Modifica parziale
-- `DELETE /api/v1/expenses/{id}` — Eliminazione spesa
-- `GET /api/v1/expenses/summary` — Riepilogo statistico (totale, media, aggregazioni per categoria e negozio)
-- `GET /api/v1/expenses/budgets?month=YYYY-MM&splitShared=true|false` — Budget mensili per categoria con speso, residuo e stato (`OK`, `WARNING` ≥ 80%, `OVER` ≥ 100%)
-- `PUT /api/v1/expenses/budgets/{categoryCode}` — Imposta o modifica il budget mensile di una categoria (`{"monthlyAmount": 440, "shared": true}`). Un budget **condiviso** indica il totale di casa: con `splitShared=true` il limite effettivo (`limitAmount`) è la metà, mentre i budget personali restano invariati. Le spese condivise contano al 50% nella vista quota, quelle personali sempre per intero
-- `DELETE /api/v1/expenses/budgets/{categoryCode}` — Rimuove il budget di una categoria
-- `GET /api/v1/expenses/categories` e `GET /api/v1/expenses/payment-methods`
-- `POST` / `PUT /api/v1/expenses/categories/{code}` / `DELETE` — Gestione categorie (sezione ⚙ → Categorie nel frontend). L'eliminazione restituisce `400` se la categoria è ancora usata da spese
+- `POST /api/v1/expenses` — Crea una spesa
+- `GET /api/v1/expenses` — Ricerca paginata e filtrata (`startDate`, `endDate`, `storeName`, `category`, `subcategory`, `shared`, …)
+- `GET` / `PUT` / `PATCH` / `DELETE /api/v1/expenses/{id}` — Dettaglio, modifica, eliminazione
+- `GET /api/v1/expenses/summary` — Riepilogo (totale, media mensile, per categoria e negozio)
+- `GET /api/v1/expenses/budgets?month=YYYY-MM&splitShared=true|false` — Budget del mese con speso, residuo e stato (`OK`, `WARNING` ≥ 80%, `OVER` ≥ 100%)
+- `PUT /api/v1/expenses/budgets/{categoryCode}` — Imposta un budget (`{"monthlyAmount": 440, "shared": true}`). Un budget **condiviso** è il totale di casa: con `splitShared=true` il limite effettivo (`limitAmount`) è la metà; i budget personali non cambiano. Le spese condivise contano al 50% nella vista quota, quelle personali sempre per intero
+- `DELETE /api/v1/expenses/budgets/{categoryCode}` — Rimuove un budget
+- `GET` / `POST /api/v1/expenses/categories`, `PUT` / `DELETE /api/v1/expenses/categories/{code}` — Gestione categorie (l'eliminazione restituisce `400` se la categoria è usata da spese)
 
-### Tool MCP esposti (`expense-tracker-mcp-server`, endpoint `/sse`)
-- `create_expense`, `get_expense_by_id`, `search_expenses`, `update_expense`, `delete_expense`, `get_expense_summary`, `list_expense_metadata`
+### Server MCP (`/mcp`, Streamable HTTP)
+Strumenti: `create_expense`, `get_expense_by_id`, `search_expenses`, `update_expense`, `delete_expense`, `get_expense_summary`, `list_expense_metadata`.
 
----
+Accetta solo la chiave dedicata `MCP_ACCESS_TOKEN` (`Authorization: Bearer <chiave>`), non il JWT di login. Se la chiave non è configurata il server MCP resta chiuso. Esempio con Claude Code:
 
-## 2. `services/receipt-ocr-service` (Porta `8081`)
-
-Microservizio AI che riceve la **foto di uno scontrino** e, tramite **Spring AI Multimodal Vision** + **Structured Output**, estrae data, negozio normalizzato e dati della spesa in un JSON già compatibile con `expense-service`.
-
-### API REST (`/api/v1/ocr/receipts`)
-- `POST /api/v1/ocr/receipts` (`multipart/form-data`, campo `file`) — Carica il file immagine dello scontrino (`JPEG`, `PNG`, `WEBP`, `HEIC`)
-- `POST /api/v1/ocr/receipts/base64` (`application/json`) — Invia l'immagine dello scontrino codificata in Base64
-
-### Tool MCP esposti (`receipt-ocr-mcp-server`, endpoint `/sse`)
-- `extract_expense_from_receipt_base64`, `extract_expense_from_receipt_file_path`
-
----
-
-## 3. `services/expense-agent-service` (Porta `8082`)
-
-Microservizio Agente AI pensato per essere chiamato da un **Bot Telegram**, da **MacroDroid** o da un **Frontend**:
-1. Accetta in input **un testo** oppure **un messaggio vocale/audio** (`.ogg` di Telegram, `.mp3`, `.wav`, `.m4a`, `.webm`, `.aac`).
-2. Se riceve un vocale, lo **traduce/trascrive in testo** tramite `VoiceTranscriptionService`.
-3. Invia il testo a **Gemini (`SpringAiExpenseAgentGateway`)**, che è collegato come **MCP Client (`spring-ai-starter-mcp-client`)** al server MCP di `expense-service` (`http://localhost:8080/sse`).
-4. Gemini invoca autonomamente i tool MCP sul microservizio principale (`create_expense`, `search_expenses`, `get_expense_summary`, ecc.) e restituisce la risposta naturale insieme al testo trascritto (`AgentInteractionResponse`).
-
-### API REST (`/api/v1/agent`)
-- `POST /api/v1/agent/text` (`application/json`) — Invia un messaggio di testo all'agente
-- `POST /api/v1/agent/voice` (`multipart/form-data`, campo `file`) — Invia un file vocale/audio (es. nota vocale Telegram `.ogg`)
-- `POST /api/v1/agent/voice/base64` (`application/json`) — Invia un vocale codificato in Base64
-
----
-
-## Comandi Utili
-
-### Eseguire tutti i test del Monorepo
 ```bash
-./mvnw test
+claude mcp add --transport http expense-tracker https://84-8-253-31.sslip.io/mcp --header "Authorization: Bearer <MCP_ACCESS_TOKEN>"
 ```
 
-### Avviare i microservizi
+## Comandi utili
+
 ```bash
-# 1. Backend principale con PostgreSQL (porta 8080)
-./mvnw spring-boot:run -pl services/expense-service
+# Test del backend (Testcontainers: richiede Docker)
+cd backend && ./mvnw test
 
-# 2. Servizio OCR Scontrini (porta 8081)
-GEMINI_API_KEY="la_tua_api_key" ./mvnw spring-boot:run -pl services/receipt-ocr-service
+# Build del frontend
+npm --prefix frontend run build
 
-# 3. Agente Testo/Vocale collegato via MCP a expense-service (porta 8082)
-GEMINI_API_KEY="la_tua_api_key" ./mvnw spring-boot:run -pl services/expense-agent-service
+# Stack completo in locale
+docker compose up -d --build
 ```
+
+Dettagli: [`docs/SVILUPPO_LOCALE.md`](docs/SVILUPPO_LOCALE.md) e [`docs/ARCHITETTURA_CLOUD_PRODUZIONE.md`](docs/ARCHITETTURA_CLOUD_PRODUZIONE.md).

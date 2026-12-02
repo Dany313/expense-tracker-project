@@ -8,9 +8,11 @@ Questa guida descrive come inizializzare il database PostgreSQL (locale o su **N
 
 Per garantire che in produzione su Neon il database parta pulito (0 record), lo schema DDL è stato separato dai dati di seed:
 
-* **`services/expense-service/src/main/resources/db/migration/`**:
+* **`backend/src/main/resources/db/migration/`**:
   * `V1__create_expenses_table.sql`: Crea la tabella `expenses` e i relativi indici.
   * `V2__add_is_shared_column.sql`: Aggiunge la colonna `is_shared` e l'indice per le spese condivise.
+  * `V3`–`V4`: categorie dinamiche (tabella `categories` con sinonimi).
+  * `V5`–`V6`: budget mensili per categoria (`category_budgets`, anche condivisi).
 * **`scripts/db/initial_expenses_seed.sql`**:
   * Contiene l'inserimento atomico e idempotente (`ON CONFLICT DO NOTHING`) delle 95 spese storiche ricavate dal foglio Excel.
 
