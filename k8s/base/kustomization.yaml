@@ -5,14 +5,11 @@ namespace: expense-tracker
 
 resources:
   - configmap.yaml
-  - api-gateway.yaml
-  - expense-service.yaml
+  - backend.yaml
   - ingress.yaml
 
-# Tag immagini gestiti dalla CI: dopo ogni build riuscita su `main`, il job
+# Tag immagine gestito dalla CI: dopo ogni build riuscita su `main`, il job
 # `update-manifests` imposta newTag a `sha-<commit>` e ArgoCD esegue il rollout.
 images:
-  - name: ghcr.io/dany313/expense-api-gateway
-    newTag: sha-79ade17
-  - name: ghcr.io/dany313/expense-service
+  - name: ghcr.io/dany313/expense-tracker
     newTag: sha-79ade17

@@ -9,9 +9,6 @@ metadata:
   name: expense-tracker-config
   namespace: expense-tracker
 data:
-  # Networking interno k3s
-  EXPENSE_SERVICE_URL: "http://expense-service:8080"
-
   # Neon PostgreSQL
   POSTGRES_HOST: "ep-restless-dream-ba5r3pnl-pooler.c-8.eu-central-1.aws.neon.tech"
   POSTGRES_PORT: "5432"

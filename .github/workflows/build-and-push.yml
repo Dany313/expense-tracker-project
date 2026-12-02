@@ -1,16 +1,12 @@
-name: Build and Push Microservices to GHCR
+name: Build and Push Backend to GHCR
 
 on:
   push:
     branches:
       - main
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
-      - 'k8s/**'
-      - 'scripts/**'
-      - 'frontend/**'
-      - '.gitignore'
+    paths:
+      - 'backend/**'
+      - '.github/workflows/build-and-push.yml'
   workflow_dispatch:
 
 concurrency:
@@ -28,16 +24,6 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: api-gateway
-            dockerfile: services/api-gateway/Dockerfile
-            image_name: expense-api-gateway
-          - service: expense-service
-            dockerfile: services/expense-service/Dockerfile
-            image_name: expense-service
 
     steps:
       - name: Checkout Repository
@@ -59,7 +45,7 @@ jobs:
       - name: Downcase Image Name
         id: image_info
         run: |
-          IMAGE_PATH="${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.image_name }}"
+          IMAGE_PATH="${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/expense-tracker"
           echo "image_path=${IMAGE_PATH,,}" >> $GITHUB_OUTPUT
 
       - name: Extract Docker metadata
@@ -75,8 +61,8 @@ jobs:
       - name: Build and Push Docker image
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: ${{ matrix.dockerfile }}
+          context: backend
+          file: backend/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

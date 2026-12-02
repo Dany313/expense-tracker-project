@@ -11,7 +11,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: api-gateway-ingress
+  name: backend-ingress
   namespace: expense-tracker
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
@@ -28,6 +28,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: api-gateway
+                name: backend
                 port:
-                  number: 8085
+                  number: 8080

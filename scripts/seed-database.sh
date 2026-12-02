@@ -16,7 +16,7 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SQL_FILE="${SCRIPT_DIR}/db/initial_expenses_seed.sql"
 
 if [[ ! -f "$SQL_FILE" ]]; then
-  SQL_FILE="${PROJECT_ROOT}/services/expense-service/src/main/resources/db/seed/initial_expenses_seed.sql"
+  SQL_FILE="${PROJECT_ROOT}/backend/src/main/resources/db/seed/initial_expenses_seed.sql"
 fi
 
 if [[ ! -f "$SQL_FILE" ]]; then

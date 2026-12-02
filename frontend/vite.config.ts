@@ -1,20 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const gatewayOrBackendTarget = process.env.VITE_BACKEND_TARGET ?? 'http://localhost:8085';
-const authGatewayTarget = process.env.VITE_GATEWAY_TARGET ?? 'http://localhost:8085';
+// In sviluppo tutte le chiamate /api vanno al backend unico (login compreso)
+const backendTarget = process.env.VITE_BACKEND_TARGET ?? 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     proxy: {
-      '/api/v1/auth': {
-        target: authGatewayTarget,
-        changeOrigin: true,
-      },
-      '/api/v1/expenses': {
-        target: gatewayOrBackendTarget,
+      '/api': {
+        target: backendTarget,
         changeOrigin: true,
       },
     },
